@@ -9,7 +9,7 @@ Astro 7 + React islands + Tailwind v4. All pages are prerendered; only `/api/rfq
 | `npm run build:catalog` | Reads `Kingcraft_Caster_Models_Catalog.xlsx` (project root or `/data`), sheet **All Models** → writes `src/data/catalog.json` + `src/types/catalog.ts`. Stops with an error on missing columns, duplicate Model Nos or unknown wheel materials. |
 | `npm run dev` | Dev server |
 | `npm run build` | Type check (`astro check`) + production build |
-| `node dist/server/entry.mjs` | Run the built site (set `PORT`, `HOST`) |
+| `npx netlify dev` | Run the built site locally with the RFQ function (needs Netlify CLI) |
 
 > The committed catalogue is **sample data** (a yellow PREVIEW banner shows on every page). Run `npm run build:catalog` with the real spreadsheet before launch. The banner disappears automatically.
 
@@ -33,4 +33,6 @@ Copy `.env.example` to `.env` and set one of `RESEND_API_KEY`, `SMTP_HOST` (also
 
 ## Hosting
 
-Uses `@astrojs/node` (standalone). For Vercel, Netlify or Cloudflare, swap the adapter in `astro.config.mjs`. Nothing else changes.
+Deployed on **Netlify** (`@astrojs/netlify` adapter + `netlify.toml`). Netlify runs `npm run build`, publishes `dist/`, and serves `/api/rfq` as a Netlify Function. Set the RFQ env vars under Site configuration → Environment variables.
+
+GitHub Pages is **not** used: it can't run `/api/rfq`, and its default branch deploy runs Jekyll on the source files, which fails on `.astro` front matter. Keep Pages disabled for this repo.
