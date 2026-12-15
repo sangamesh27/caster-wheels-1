@@ -1,0 +1,83 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import SectionHeader from '@/components/SectionHeader.astro';
+import { siteConfig } from '@/config/siteConfig';
+import { construction } from '@/data/content';
+import { catalogStats as cs } from '@/data/catalog';
+
+const capabilities: [string, string][] = [
+  ['SS304 fabrication', 'Laser / shear cutting, CNC press-brake forming and TIG welding of AISI 304 plate for fabricated forks and top plates.'],
+  ['Die-pressing', 'Power-press tooling for one-piece SS304 and mild steel brackets, followed by zinc passivation or powder coating.'],
+  ['Wheel production', 'PU-on-core, UHMW, nylon, PP and phenolic wheels bored for 2RS ball, taper roller or bush bearings.'],
+  ['Bearings', 'Sealed 2RS precision ball bearings, taper roller bearings for heavy/twin series, Delrin bushes for light duty.'],
+  ['Assembly', 'Kingpin riveting, raceway greasing, swivel play adjustment and axle torque per series specification.'],
+  ['Inspection', 'Dimensional checks against drawing, swivel and roll test on every lot, sample load testing.'],
+];
+---
+<Layout title="About & Quality" description={`${siteConfig.brandName}: ISO 9001:2015 certified manufacturer of SS304, die-pressed, zinc plated and powder coated casters. Manufacturing capabilities, quality control and OEM supply.`}>
+  <div class="border-b border-line bg-surface">
+    <div class="container-x grid gap-8 py-10 md:grid-cols-12">
+      <div class="md:col-span-7">
+        <nav class="text-[12px] text-fg-3" aria-label="Breadcrumb"><a href="/" class="hover:text-fg">Home</a> / <span class="text-fg-2">About &amp; Quality</span></nav>
+        <h1 class="mt-3 text-[30px] md:text-[40px]">{siteConfig.brandName}</h1>
+        <p class="mt-4 text-[17px] text-fg-2">{siteConfig.tagline}. We manufacture stainless, die-pressed, zinc plated and powder coated casters in-house at {siteConfig.contact.factoryLocation}, and supply OEMs, trolley fabricators and plant maintenance teams across India.</p>
+      </div>
+      <div class="md:col-span-5">
+        <dl class="grid grid-cols-2 border-l border-t border-line">
+          {[['Catalogued SKUs', String(cs.skuCount)], ['Series', String(cs.seriesCount)], ['Configurations', '3 per SKU'], ['Quality system', 'ISO 9001:2015']].map(([k, v]) => (
+            <div class="border-b border-r border-line p-4"><dt class="eyebrow">{k}</dt><dd class="num mt-1 font-mono text-[20px]">{v}</dd></div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="container-x">
+    <section class="pt-14">
+      <SectionHeader index="01" eyebrow="Capabilities" title="Manufacturing in-house" />
+      <table class="spec-table border-t border-line bg-surface">
+        <tbody>{capabilities.map(([k, v]) => <tr><th scope="row" class="!w-56">{k}</th><td>{v}</td></tr>)}</tbody>
+      </table>
+    </section>
+    <section class="pt-14">
+      <SectionHeader index="02" eyebrow="Quality" title="ISO 9001:2015 quality management"
+        lede="Documented control from raw material to dispatch. Material test certificates for AISI 304 are available on request with bulk orders." />
+      <ol class="grid gap-px border border-line bg-line md:grid-cols-4">
+        {[
+          ['Incoming', 'Grade verification of SS304 sheet and bar; bearing and polymer lot checks.'],
+          ['In-process', 'First-piece approval per batch; bracket, bore and plate-hole dimensions against drawing.'],
+          ['Assembly', 'Swivel freeness, axle torque, roll test and lock engagement on every lot.'],
+          ['Final', 'Visual and dimensional sampling, sample load testing, packing and labelling by Model No.'],
+        ].map(([t, d], i) => (
+          <li class="bg-surface p-5"><p class="num font-mono text-[12px] text-accent">{String(i + 1).padStart(2, '0')}</p><h3 class="mt-1 text-[16px]">{t}</h3><p class="mt-2 text-[13px] text-fg-2">{d}</p></li>
+        ))}
+      </ol>
+    </section>
+    <section class="pt-14">
+      <SectionHeader index="03" eyebrow="Construction" title="Built to be serviced" />
+      <div class="grid gap-px border border-line bg-line sm:grid-cols-2">
+        {construction.map((c) => (
+          <div class="bg-surface p-5"><h3 class="text-[16px]">{c.title}</h3><p class="mt-2 text-[13px] text-fg-2">{c.body}</p></div>
+        ))}
+      </div>
+    </section>
+    <section class="pt-14">
+      <SectionHeader index="04" eyebrow="Wholesale & OEM" title="Custom and private-label supply" />
+      <div class="grid gap-6 md:grid-cols-12">
+        <ul class="space-y-2 text-[14px] text-fg-2 md:col-span-7">
+          {[
+            'Custom top plate sizes, bolt patterns, stem lengths and thread sizes to match your chassis.',
+            'Brake, directional lock and thread-guard options on request.',
+            'Private labelling and Model No marking for OEM programmes.',
+            'Scheduled call-off deliveries against annual rate contracts.',
+            'Drawings and samples for approval before production runs.',
+          ].map((t) => <li class="flex gap-2"><span class="mt-2 inline-block h-1 w-1 shrink-0 bg-accent" aria-hidden="true"></span>{t}</li>)}
+        </ul>
+        <div class="border border-line-strong bg-surface p-5 md:col-span-5">
+          <p class="font-medium">Send a drawing or sample requirement</p>
+          <p class="mt-1 text-[13px] text-fg-2">Include load per caster, floor, mounting and annual quantity.</p>
+          <a href="/contact?subject=oem" class="btn btn-primary btn-sm mt-4">OEM enquiry</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</Layout>

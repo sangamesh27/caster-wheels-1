@@ -1,0 +1,178 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import ProductVisual from '@/components/ProductVisual.astro';
+import SectionHeader from '@/components/SectionHeader.astro';
+import SeriesCard from '@/components/SeriesCard.astro';
+import MaterialMatrix from '@/components/MaterialMatrix.astro';
+import { siteConfig, whatsappLink } from '@/config/siteConfig';
+import { catalogStats as cs, formatKg, groupStats, materials, schematicForSku, seriesGroups, skus, specialtyProducts } from '@/data/catalog';
+import { industries, construction } from '@/data/content';
+
+const groups = seriesGroups.filter((g) => groupStats(g).skuCount > 0);
+
+// Featured hero SKU: the highest static-rated twin wheel caster, else the highest overall.
+const byStatic = [...skus].sort((a, b) => (b.staticLoadKg ?? 0) - (a.staticLoadKg ?? 0));
+const featured = byStatic.find((s) => s.isTwin && s.materialKey === 'pu') ?? byStatic[0];
+const fm = featured ? materials[featured.materialKey] : null;
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: siteConfig.brandName,
+  description: siteConfig.description,
+  url: Astro.site?.href,
+  email: siteConfig.contact.email,
+  telephone: siteConfig.contact.phone,
+  address: { '@type': 'PostalAddress', streetAddress: siteConfig.contact.address, addressCountry: 'IN' },
+};
+---
+<Layout title={siteConfig.brandName} schema={schema}>
+  <!-- Hero -->
+  <section class="border-b border-line bg-surface">
+    <div class="container-x grid gap-10 py-12 lg:grid-cols-12 lg:gap-12 lg:py-16">
+      <div class="flex flex-col justify-center lg:col-span-6 xl:col-span-7">
+        <p class="eyebrow">{siteConfig.certifications.join(' · ')}</p>
+        <h1 class="mt-4 text-[34px] sm:text-[44px] xl:text-[54px]">
+          Industrial casters in AISI&nbsp;304 stainless, die-pressed, zinc and powder coated steel.
+        </h1>
+        <p class="mt-5 max-w-2xl text-[17px] text-fg-2">
+          <span class="num">{cs.skuCount}</span> catalogued SKUs from Ø<span class="num">{cs.minDia}</span> to Ø<span class="num">{cs.maxDia}</span> mm,
+          rated <span class="num">{formatKg(cs.minLoadKg)}</span> kg to <span class="num">{formatKg(cs.maxLoadKg)}</span> kg per caster.
+          PU, UHMW, antistatic, nylon and phenolic wheels in plate, pin and stud mount, each built as Swivel, Swivel with Total Lock or Fixed.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href="/products" class="btn btn-primary h-12 px-6 text-[15px]">Browse {cs.skuCount}-SKU Spec Finder</a>
+          <a href="/quote" class="btn btn-secondary h-12 px-6 text-[15px]">Request Bulk Quote</a>
+        </div>
+        <dl class="mt-10 grid max-w-2xl grid-cols-2 border-l border-t border-line sm:grid-cols-4">
+          {[
+            ['SKUs', String(cs.skuCount)],
+            ['Series', String(cs.seriesCount)],
+            ['Diameters', `${cs.minDia}–${cs.maxDia} mm`],
+            ['Max load', `${formatKg(cs.maxLoadKg)} kg`],
+          ].map(([k, v]) => (
+            <div class="border-b border-r border-line px-4 py-3">
+              <dt class="eyebrow">{k}</dt>
+              <dd class="num mt-1 font-mono text-[18px] font-medium">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <div class="lg:col-span-6 xl:col-span-5">
+        <div class="border border-line-strong bg-surface">
+          <div class="flex items-center justify-between border-b border-line bg-inverse px-4 py-2 text-fg-inverse">
+            <span class="font-mono text-[11px] uppercase tracking-wider">Featured · Twin wheel heavy duty</span>
+            <span class="font-mono text-[11px] opacity-70">Swivel / Lock / Fixed</span>
+          </div>
+          {featured && (
+            <ProductVisual hero spec={schematicForSku(featured, true)} alt={`${featured.modelNo} twin wheel caster`} eager />
+          )}
+          <table class="spec-table border-t border-line">
+            <tbody>
+              <tr><th scope="row">Bracket grade</th><td>AISI 304 stainless steel</td></tr>
+              <tr><th scope="row">Diameter range</th><td class="font-mono">{cs.minDia}–{cs.maxDia} mm</td></tr>
+              <tr><th scope="row">Max static load</th><td class="font-mono">up to {formatKg(cs.maxLoadKg)} kg / caster</td></tr>
+              {featured && fm && (
+                <tr><th scope="row">Shown</th><td><a href={`/products/${featured.id}`} class="sku text-link hover:underline">{featured.modelNo}</a> <span class="text-fg-3">· {fm.short} {fm.hardness}</span></td></tr>
+              )}
+              <tr><th scope="row">Bearings</th><td>2RS sealed ball · taper roller · Delrin bush</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="container-x">
+    <!-- 01 Series -->
+    <section class="pt-16" aria-labelledby="products">
+      <SectionHeader index="01" eyebrow="Product Series" title={`${groups.length} series families, one specification standard`} id="products"
+        lede="Every card opens the Spec Finder pre-filtered to that series, with full dimensions and load ratings per SKU." />
+      <div class="grid gap-px border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
+        {groups.map((g) => <SeriesCard group={g} />)}
+        <a href="/products#specialty" class="flex flex-col justify-between bg-elevated p-5 hover:bg-surface">
+          <div>
+            <p class="eyebrow">Specialty &amp; made to order</p>
+            <ul class="mt-4 space-y-3">
+              {specialtyProducts.map((p) => (
+                <li class="border-b border-line pb-3 last:border-0">
+                  <p class="text-[14px] font-medium">{p.title}</p>
+                  <p class="mt-0.5 text-[12px] text-fg-3">{p.specs.find(([k]) => k === 'Operating temp')?.[1] ?? p.specs[0][1]}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <span class="pt-4 text-[13px] font-medium text-link">Specialty range →</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- 02 Materials -->
+    <section class="pt-20" aria-labelledby="materials">
+      <SectionHeader index="02" eyebrow="Wheel Material Guide" title="Match the tread to the floor" id="materials"
+        lede="Wheel compound decides rolling effort, floor wear, noise and temperature limit. Pick the floor first, then the load." />
+      <MaterialMatrix />
+    </section>
+
+    <!-- 03 Industries -->
+    <section class="pt-20" aria-labelledby="industries">
+      <SectionHeader index="03" eyebrow="Industries Served" title="Specified for the plant floor, not the catalogue page" id="industries" />
+      <div class="grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+        {industries.map((ind) => (
+          <a href={`/industries#${ind.slug}`} class="group flex flex-col bg-surface p-5 hover:bg-elevated">
+            <h3 class="text-[16px] group-hover:text-accent">{ind.name}</h3>
+            <p class="mt-2 text-[13px] text-fg-2">{ind.short}</p>
+            <p class="mt-4 border-t border-line pt-3 text-[12px] text-fg-3"><span class="font-medium text-fg-2">Typical spec:</span> {ind.recommend}</p>
+            <div class="mt-3 flex flex-wrap gap-1">
+              {ind.materials.map((k) => materials[k] && <span class="badge">{materials[k].short}</span>)}
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- 04 Quality -->
+    <section class="pt-20" aria-labelledby="quality">
+      <SectionHeader index="04" eyebrow="Manufacturing & Quality" title="How the casters are built" id="quality" />
+      <div class="grid gap-px border border-line bg-line lg:grid-cols-12">
+        <div class="flex flex-col justify-between bg-inverse p-6 text-fg-inverse lg:col-span-4">
+          <div>
+            <p class="font-mono text-[11px] uppercase tracking-wider opacity-70">Quality management</p>
+            <p class="mt-3 text-[28px] font-semibold leading-tight">ISO 9001:2015</p>
+            <p class="mt-3 text-[14px] opacity-80">
+              Certified quality management covering incoming material, in-process dimensional checks, load testing of sample lots and final inspection before dispatch.
+            </p>
+          </div>
+          <div class="mt-6 grid grid-cols-2 gap-px border border-current/20 bg-current/20 text-[12px]">
+            <div class="bg-inverse p-3"><p class="opacity-70">Origin</p><p class="font-medium">Make in India</p></div>
+            <div class="bg-inverse p-3"><p class="opacity-70">Material</p><p class="font-medium">AISI 304 / zinc / MS</p></div>
+          </div>
+        </div>
+        <div class="grid gap-px bg-line sm:grid-cols-2 lg:col-span-8">
+          {construction.map((c) => (
+            <div class="bg-surface p-5">
+              <h3 class="text-[16px]">{c.title}</h3>
+              <p class="mt-2 text-[13px] text-fg-2">{c.body}</p>
+              <div class="mt-3 flex flex-wrap gap-1">{c.specs.map((s) => <span class="badge">{s}</span>)}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <p class="mt-3 text-right text-[13px]"><a href="/about" class="text-link hover:underline">Manufacturing capabilities and OEM supply →</a></p>
+    </section>
+
+    <!-- CTA -->
+    <section class="mt-20 grid gap-6 border border-line-strong bg-surface p-6 md:grid-cols-12 md:items-center md:p-8">
+      <div class="md:col-span-8">
+        <p class="eyebrow">Bulk &amp; OEM orders</p>
+        <h2 class="mt-2 text-[24px]">Send your BOM and get pricing, lead time and freight in one reply.</h2>
+        <p class="mt-2 text-fg-2">Build a multi-SKU list in the Spec Finder, or share your drawing with load, floor and mounting details.</p>
+      </div>
+      <div class="flex flex-wrap gap-3 md:col-span-4 md:justify-end">
+        <a href="/quote" class="btn btn-primary">Request Bulk Quote</a>
+        <a href={whatsappLink(`Hello ${siteConfig.brandName}, I'd like to send a caster requirement.`)} target="_blank" rel="noopener" class="btn btn-secondary">WhatsApp</a>
+      </div>
+    </section>
+  </div>
+</Layout>

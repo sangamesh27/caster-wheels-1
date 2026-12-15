@@ -1,0 +1,62 @@
+---
+/** Wheel material comparison: hardness, temperature range (with scale bar), floors, SKU link. */
+import { materials, skus } from '@/data/catalog';
+import type { MaterialKey, TreadColor } from '@/types/catalog';
+
+const SWATCH: Record<TreadColor, string> = { red: '#DC2626', blue: '#2563EB', ivory: '#EDE8DA', charcoal: '#3B424C', steel: '#A9B2BC' };
+const order: MaterialKey[] = ['pu', 'uhmw', 'apu', 'phenolic', 'pp', 'nylon', 'br', 'pvc'];
+const rows = order
+  .filter((k) => materials[k])
+  .map((k) => ({ ...materials[k], count: skus.filter((s) => s.materialKey === k).length, href: `/products?material=${k}` }));
+const specials = [
+  { label: 'PTFE (Teflon)', short: 'PTFE', hardness: '55 Shore D', tempMinC: -40, tempMaxC: 260, floors: 'Oven and autoclave floors', properties: 'Chemically inert, self-lubricating', tread: 'ivory' as TreadColor, count: 0, href: '/products#specialty' },
+  { label: 'Solid SS304 (Tray Dryer)', short: 'SS304', hardness: 'Metal', tempMinC: -40, tempMaxC: 300, floors: 'Tray dryers, ovens, GMP wash areas', properties: 'No elastomer to degrade or shed particles', tread: 'steel' as TreadColor, count: 0, href: '/products#specialty' },
+];
+const all = [...rows, ...specials];
+const MIN = -40, MAX = 300;
+const pct = (t: number) => ((t - MIN) / (MAX - MIN)) * 100;
+const fmt = (t: number) => (t > 0 ? `+${t}` : t < 0 ? `−${Math.abs(t)}` : '0');
+---
+<div class="overflow-x-auto border border-line bg-surface">
+  <table class="w-full min-w-[980px] border-collapse text-[13px]">
+    <thead>
+      <tr class="border-b border-line-strong bg-elevated text-left font-mono text-[10.5px] uppercase tracking-wider text-fg-2">
+        <th class="px-3 py-2.5 font-medium">Wheel material</th>
+        <th class="px-3 py-2.5 font-medium">Hardness</th>
+        <th class="w-[260px] px-3 py-2.5 font-medium">
+          Operating temp °C
+          <span class="mt-1 flex justify-between font-normal normal-case tracking-normal text-fg-3"><span>−40</span><span>0</span><span>+100</span><span>+200</span><span>+300</span></span>
+        </th>
+        <th class="px-3 py-2.5 font-medium">Floor suitability</th>
+        <th class="px-3 py-2.5 font-medium">Properties</th>
+        <th class="px-3 py-2.5 text-right font-medium">SKUs</th>
+      </tr>
+    </thead>
+    <tbody>
+      {all.map((m) => (
+        <tr class="border-b border-line align-top">
+          <td class="px-3 py-3">
+            <span class="flex items-center gap-2 font-medium">
+              <span class="inline-block h-3 w-3 shrink-0 border border-line-strong" style={`background:${SWATCH[m.tread]}`} aria-hidden="true"></span>
+              {m.label}
+            </span>
+          </td>
+          <td class="num whitespace-nowrap px-3 py-3 font-mono">{m.hardness}</td>
+          <td class="px-3 py-3">
+            <div class="relative h-2 bg-elevated" aria-hidden="true">
+              <span class="absolute inset-y-0 w-px bg-line-strong" style={`left:${pct(0)}%`}></span>
+              <span class="absolute inset-y-0 bg-accent" style={`left:${pct(m.tempMinC)}%;width:${pct(m.tempMaxC) - pct(m.tempMinC)}%`}></span>
+            </div>
+            <span class="num mt-1 block font-mono text-[12px]">{fmt(m.tempMinC)} to {fmt(m.tempMaxC)} °C</span>
+          </td>
+          <td class="px-3 py-3 text-fg-2">{m.floors}</td>
+          <td class="px-3 py-3 text-fg-2">{m.properties}</td>
+          <td class="num px-3 py-3 text-right font-mono">
+            {m.count > 0 ? <a href={m.href} class="text-link hover:underline">{m.count} →</a> : <a href={m.href} class="text-link hover:underline">On request</a>}
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+<p class="mt-2 text-xs text-fg-3">Hardness and temperature values are typical for the compound. Peak short-term temperatures may be higher; ask us for continuous-duty ratings above +80 °C.</p>

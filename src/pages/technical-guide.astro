@@ -1,0 +1,91 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import SectionHeader from '@/components/SectionHeader.astro';
+import MaterialMatrix from '@/components/MaterialMatrix.astro';
+import { construction } from '@/data/content';
+import { siteConfig } from '@/config/siteConfig';
+---
+<Layout title="Technical Guide — Caster Selection" description="How to select industrial casters: load calculation, wheel material by floor type, mounting types, bracket construction and swivel/lock/fixed configurations.">
+  <div class="border-b border-line bg-surface">
+    <div class="container-x py-8">
+      <nav class="text-[12px] text-fg-3" aria-label="Breadcrumb"><a href="/" class="hover:text-fg">Home</a> / <span class="text-fg-2">Technical Guide</span></nav>
+      <h1 class="mt-3 text-[30px] md:text-[36px]">Caster selection guide</h1>
+      <p class="mt-2 max-w-3xl text-fg-2">Five decisions, in order: load, floor, environment, mounting, configuration.</p>
+    </div>
+  </div>
+  <div class="container-x">
+    <section class="pt-12">
+      <SectionHeader index="01" eyebrow="Load" title="Calculate load per caster" id="load" />
+      <div class="grid gap-6 md:grid-cols-12">
+        <div class="border border-line bg-surface p-6 md:col-span-7">
+          <p class="font-mono text-[15px]">L<sub>caster</sub> = (W<sub>trolley</sub> + W<sub>payload</sub>) ÷ (n − 1)</p>
+          <p class="mt-4 text-[14px] text-fg-2">
+            Divide by one fewer than the number of casters. On real floors one caster often lifts off a bump or drain cover and the remaining casters carry the load.
+          </p>
+          <div class="mt-5 border-t border-line pt-4 text-[13px]">
+            <p class="eyebrow mb-2">Worked example</p>
+            <p class="num font-mono">Trolley 60 kg + payload 540 kg = 600 kg on 4 casters</p>
+            <p class="num font-mono">600 ÷ (4 − 1) = 200 kg per caster → choose dynamic rating ≥ 200 kg</p>
+          </div>
+        </div>
+        <div class="space-y-3 text-[13px] text-fg-2 md:col-span-5">
+          <p><span class="font-medium text-fg">Dynamic load</span> is the rated load while rolling at walking speed (up to 4 km/h) on a level floor. Use it for anything that is pushed regularly.</p>
+          <p><span class="font-medium text-fg">Static load</span> is the load the caster carries while stationary. Use it for equipment that is moved rarely and parked for long periods.</p>
+          <p>Add margin for shock loads (dock plates, lift thresholds), slopes, towing, or speeds above walking pace.</p>
+          <a href="/products" class="btn btn-secondary btn-sm">Filter by minimum load →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="pt-16">
+      <SectionHeader index="02" eyebrow="Floor & Environment" title="Choose the wheel material" id="materials" />
+      <MaterialMatrix />
+    </section>
+
+    <section class="pt-16">
+      <SectionHeader index="03" eyebrow="Mounting" title="Plate, pin or stud" id="mounting" />
+      <div class="grid gap-px border border-line bg-line md:grid-cols-3">
+        {[
+          ['Plate', 'Four-bolt rectangular top plate. Strongest fixing; spreads load into the trolley chassis. Specify plate size and bolt hole spacing to match your frame.', 'Platforms, heavy trolleys, machine bases'],
+          ['Pin', 'Plain cylindrical stem pushed into a tube or socket, retained by a grip ring. Quick to fit and replace.', 'Tubular SS trolleys, hospital equipment, racks'],
+          ['Stud', 'Threaded stem with lock nut screwed into a tapped hole or nut insert. Compact, no top plate footprint.', 'Furniture, light racks, pharma carts'],
+        ].map(([t, d, u]) => (
+          <div class="bg-surface p-5">
+            <h3 class="text-[17px]">{t} mount</h3>
+            <p class="mt-2 text-[13px] text-fg-2">{d}</p>
+            <p class="mt-3 text-[12px] text-fg-3"><span class="font-medium text-fg-2">Typical:</span> {u}</p>
+            <a href={`/products?mount=${t}`} class="mt-3 inline-block text-[13px] text-link hover:underline">{t} mount SKUs →</a>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="pt-16">
+      <SectionHeader index="04" eyebrow="Configuration" title="Swivel, Swivel with Total Lock, Fixed" id="configuration"
+        lede={`Every series is built in all three. ${siteConfig.bracketVariants.join(', ')} share the same wheel, height and load rating.`} />
+      <div class="grid gap-px border border-line bg-line md:grid-cols-3">
+        {[
+          ['Swivel', 'Rotates 360° around the kingpin. Gives manoeuvrability in tight spaces.'],
+          ['Swivel with Total Lock', 'One pedal locks both wheel rotation and swivel. Use where the trolley must stay put during loading, patient transfer or machining.'],
+          ['Fixed', 'Rigid fork; rolls in a straight line only. Pair two fixed with two swivel casters for directional control over long distances.'],
+        ].map(([t, d]) => (
+          <div class="bg-surface p-5"><h3 class="text-[17px]">{t}</h3><p class="mt-2 text-[13px] text-fg-2">{d}</p></div>
+        ))}
+      </div>
+      <p class="mt-3 text-[13px] text-fg-2"><span class="font-medium text-fg">Common layouts:</span> 2 swivel + 2 fixed for long straight runs; 4 swivel (2 with lock) for tight spaces; 2 swivel with lock + 2 fixed for loading bays.</p>
+    </section>
+
+    <section class="pt-16">
+      <SectionHeader index="05" eyebrow="Construction" title="Bracket and bearing construction" id="construction" />
+      <div class="grid gap-px border border-line bg-line sm:grid-cols-2">
+        {construction.map((c) => (
+          <div class="bg-surface p-5">
+            <h3 class="text-[16px]">{c.title}</h3>
+            <p class="mt-2 text-[13px] text-fg-2">{c.body}</p>
+            <div class="mt-3 flex flex-wrap gap-1">{c.specs.map((s) => <span class="badge">{s}</span>)}</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  </div>
+</Layout>

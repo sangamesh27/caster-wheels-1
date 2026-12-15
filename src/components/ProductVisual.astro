@@ -1,0 +1,42 @@
+---
+/**
+ * 4:3 product frame. Shows the assigned photo (src/config/productImages.ts) or,
+ * until one exists, a technical schematic matched to the product. A broken photo
+ * path falls back to the schematic instead of a broken-image icon.
+ */
+import { resolveProductImage, heroImage } from '@/config/productImages';
+import { schematicSvg, type SchematicSpec } from '@/lib/schematic';
+
+interface Props {
+  spec: SchematicSpec;
+  seriesKey?: string;
+  modelNo?: string;
+  /** Use the hero photo slot instead of series/SKU lookup. */
+  hero?: boolean;
+  alt: string;
+  eager?: boolean;
+  class?: string;
+}
+const { spec, seriesKey, modelNo, hero = false, alt, eager = false, class: cls = '' } = Astro.props;
+const src = hero ? heroImage : seriesKey ? resolveProductImage({ seriesKey, modelNo }) : null;
+const svg = schematicSvg(spec);
+---
+<div class:list={['visual-frame', cls]}>
+  {src ? (
+    <>
+      <img
+        src={src}
+        alt={alt}
+        width="1600"
+        height="1200"
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        class="absolute inset-0 h-full w-full object-contain p-[6%]"
+        onerror="this.hidden=true;this.nextElementSibling.hidden=false"
+      />
+      <div hidden class="absolute inset-0" set:html={svg} />
+    </>
+  ) : (
+    <div class="absolute inset-0" set:html={svg} />
+  )}
+</div>

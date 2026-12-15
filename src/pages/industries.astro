@@ -1,0 +1,50 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import { industries } from '@/data/content';
+import { materials, seriesList } from '@/data/catalog';
+const seriesLabel = new Map(seriesList.map((s) => [s.key as string, s]));
+---
+<Layout title="Industries & Caster Recommendations" description="Caster recommendations by industry and floor condition: pharma cleanrooms, dairy and food, automobile, textile, chemical, hospital, warehousing and transformers.">
+  <div class="border-b border-line bg-surface">
+    <div class="container-x py-8">
+      <nav class="text-[12px] text-fg-3" aria-label="Breadcrumb"><a href="/" class="hover:text-fg">Home</a> / <span class="text-fg-2">Industries</span></nav>
+      <h1 class="mt-3 text-[30px] md:text-[36px]">Caster recommendations by industry</h1>
+      <p class="mt-2 max-w-3xl text-fg-2">Start from the floor and the environment, then size for load. Each recommendation links to the matching series in the Spec Finder.</p>
+      <nav class="mt-5 flex flex-wrap gap-1.5" aria-label="Jump to industry">
+        {industries.map((i) => <a href={`#${i.slug}`} class="badge hover:border-line-strong hover:text-fg">{i.name}</a>)}
+      </nav>
+    </div>
+  </div>
+  <div class="container-x space-y-px pt-8">
+    {industries.map((ind, n) => {
+      const present = ind.seriesKeys.filter((k) => seriesLabel.has(k));
+      return (
+        <section id={ind.slug} class="grid gap-6 border border-line bg-surface p-6 md:grid-cols-12">
+          <div class="md:col-span-4">
+            <p class="eyebrow"><span class="num text-accent">{String(n + 1).padStart(2, '0')}</span></p>
+            <h2 class="mt-2 text-[22px]">{ind.name}</h2>
+            <p class="mt-2 text-[14px] text-fg-2">{ind.short}</p>
+          </div>
+          <div class="md:col-span-8">
+            <table class="spec-table border-t border-line">
+              <tbody>
+                <tr><th scope="row">Floor &amp; environment</th><td>{ind.conditions}</td></tr>
+                <tr><th scope="row">Recommended spec</th><td>{ind.recommend}</td></tr>
+                <tr><th scope="row">Wheel materials</th><td>{ind.materials.map((k) => materials[k] ? `${materials[k].label} (${materials[k].hardness})` : k).join(' · ')}</td></tr>
+              </tbody>
+            </table>
+            <ul class="mt-4 space-y-1.5 text-[13px] text-fg-2">
+              {ind.notes.map((note) => <li class="flex gap-2"><span class="mt-2 inline-block h-1 w-1 shrink-0 bg-accent" aria-hidden="true"></span>{note}</li>)}
+            </ul>
+            {present.length > 0 && (
+              <div class="mt-4 flex flex-wrap items-center gap-2">
+                <a href={`/products?series=${present.join(',')}`} class="btn btn-primary btn-sm">View matching SKUs</a>
+                {present.map((k) => <a href={`/products?series=${k}`} class="badge hover:text-fg">{seriesLabel.get(k)!.label}</a>)}
+              </div>
+            )}
+          </div>
+        </section>
+      );
+    })}
+  </div>
+</Layout>

@@ -1,0 +1,60 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import ProductVisual from '@/components/ProductVisual.astro';
+import SectionHeader from '@/components/SectionHeader.astro';
+import CatalogExplorer from '@/components/react/CatalogExplorer';
+import AddToQuote from '@/components/react/AddToQuote';
+import { catalogStats as cs, formatKg, specialtyProducts } from '@/data/catalog';
+---
+<Layout
+  title={`Caster Spec Finder — ${cs.skuCount} SKUs`}
+  description={`Filter ${cs.skuCount} industrial caster SKUs by wheel material, bracket, mounting, diameter and load (${formatKg(cs.minLoadKg)}–${formatKg(cs.maxLoadKg)} kg). Full dimensions, bearings and RFQ cart.`}
+>
+  <div class="border-b border-line bg-surface">
+    <div class="container-x py-8">
+      <nav class="text-[12px] text-fg-3" aria-label="Breadcrumb"><a href="/" class="hover:text-fg">Home</a> / <span class="text-fg-2">Spec Finder</span></nav>
+      <div class="mt-3 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="text-[30px] md:text-[36px]">Caster Spec Finder</h1>
+          <p class="mt-2 max-w-3xl text-fg-2">
+            <span class="num">{cs.skuCount}</span> SKUs across <span class="num">{cs.seriesCount}</span> series. Filter by wheel, bracket, mounting, diameter and minimum load,
+            then add lines to your quote with the bracket configuration and quantity. Loads are per caster.
+          </p>
+        </div>
+        <a href="/quote" class="btn btn-secondary btn-sm">Go to quote cart →</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container-x pt-6" id="finder">
+    <CatalogExplorer client:load />
+  </div>
+
+  <div class="container-x pt-20">
+    <section id="specialty" aria-labelledby="specialty-title">
+      <SectionHeader eyebrow="Specialty & Made to Order" title="High-temperature and standalone wheels"
+        lede="Not part of the standard SKU matrix. Sizes, bores and quantities are quoted per requirement." />
+      <div class="grid gap-px border border-line bg-line lg:grid-cols-3">
+        {specialtyProducts.map((p) => (
+          <article class="flex flex-col bg-surface">
+            <div class="border-b border-line">
+              <ProductVisual spec={{ ...p.visual, label: p.quoteCode }} seriesKey={p.seriesKey} alt={p.title} />
+            </div>
+            <div class="flex flex-1 flex-col p-5">
+              <p class="sku text-[12px] text-fg-3">{p.quoteCode}</p>
+              <h3 class="mt-1 text-[17px]">{p.title}</h3>
+              <p class="mt-2 text-[13px] text-fg-2">{p.summary}</p>
+              <table class="spec-table mt-4 border-t border-line">
+                <tbody>{p.specs.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody>
+              </table>
+              <p class="mt-3 text-[12px] text-fg-3"><span class="font-medium text-fg-2">Used in:</span> {p.applications}</p>
+              <div class="mt-auto pt-5">
+                <AddToQuote client:visible skuId={null} modelNo={p.quoteCode} description={p.title} withVariant={false} />
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  </div>
+</Layout>

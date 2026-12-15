@@ -1,0 +1,233 @@
+---
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
+import '@/styles/global.css';
+import { siteConfig, telLink, whatsappLink } from '@/config/siteConfig';
+import { brochureHref, brochureLabel, brochureAvailable } from '@/lib/brochure';
+import { catalogStats, isSampleData, seriesGroups, groupHref } from '@/data/catalog';
+import QuoteCartButton from '@/components/react/QuoteCartButton';
+import QuoteDrawer from '@/components/react/QuoteDrawer';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** JSON-LD object(s) for this page */
+  schema?: object | object[];
+  noindex?: boolean;
+}
+const { title, description = siteConfig.description, schema, noindex = false } = Astro.props;
+const fullTitle = title === siteConfig.brandName ? title : `${title} | ${siteConfig.brandName}`;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+
+const nav = [
+  { href: '/#products', label: 'Products', match: '' },
+  { href: '/products', label: `Spec Finder (${catalogStats.skuCount} SKUs)`, match: '/products' },
+  { href: '/industries', label: 'Industries', match: '/industries' },
+  { href: '/technical-guide', label: 'Technical Guide', match: '/technical-guide' },
+  { href: '/about', label: 'About & Quality', match: '/about' },
+  { href: '/contact', label: 'Contact', match: '/contact' },
+];
+const isActive = (m: string) => m !== '' && (path === m || path.startsWith(m + '/'));
+const year = new Date().getFullYear();
+const themeKey = 'theme';
+---
+<!doctype html>
+<html lang="en-IN" data-theme={siteConfig.defaultTheme}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline define:vars={{ themeKey, fallback: siteConfig.defaultTheme }}>
+      try {
+        var t = localStorage.getItem(themeKey);
+        document.documentElement.dataset.theme = t === 'precision' || t === 'industrial' ? t : fallback;
+      } catch (e) {}
+    </script>
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#0F172A" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content={siteConfig.brandName} />
+    {(Array.isArray(schema) ? schema : schema ? [schema] : []).map((s) => (
+      <script type="application/ld+json" set:html={JSON.stringify(s)} />
+    ))}
+  </head>
+  <body class="min-h-screen bg-bg pb-14 text-fg md:pb-0">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:bg-surface focus:p-2">Skip to content</a>
+
+    {isSampleData && (
+      <div class="bg-[#FDE68A] px-4 py-1.5 text-center font-mono text-[11px] text-[#422006]">
+        PREVIEW — catalogue is showing SAMPLE data. Run <code>npm run build:catalog</code> with Kingcraft_Caster_Models_Catalog.xlsx before launch.
+      </div>
+    )}
+
+    <!-- Utility bar -->
+    <div class="border-b border-line bg-elevated text-[12px] text-fg-2">
+      <div class="container-x flex h-9 items-center justify-between gap-4">
+        <div class="flex min-w-0 items-center gap-4">
+          <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span class="inline-block h-1.5 w-1.5 bg-accent" aria-hidden="true"></span>
+            ISO 9001:2015 Certified
+          </span>
+          <span class="hidden whitespace-nowrap sm:inline">Make in India</span>
+          <span class="hidden whitespace-nowrap lg:inline">AISI 304 Food &amp; Pharma Grade</span>
+        </div>
+        <div class="flex items-center gap-1 sm:gap-3">
+          <a href={telLink()} class="num hidden whitespace-nowrap hover:text-fg md:inline">{siteConfig.contact.phone}</a>
+          <a href={whatsappLink(`Hello ${siteConfig.brandName}, I have a caster enquiry.`)} target="_blank" rel="noopener" class="hidden whitespace-nowrap hover:text-fg md:inline">WhatsApp</a>
+          <a href={brochureHref} class="hidden whitespace-nowrap hover:text-fg sm:inline" {...(brochureAvailable ? { download: '' } : {})}>{brochureLabel}</a>
+          <div class="flex items-center border border-line bg-surface p-0.5" role="group" aria-label="Colour theme">
+            <button type="button" data-set-theme="precision" class="theme-btn h-6 px-2 font-mono text-[10px] uppercase tracking-wider">Precision</button>
+            <button type="button" data-set-theme="industrial" class="theme-btn h-6 px-2 font-mono text-[10px] uppercase tracking-wider">Industrial</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main header -->
+    <header class="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur-sm">
+      <div class="container-x flex h-16 items-center gap-6">
+        <a href="/" class="flex shrink-0 items-center gap-2.5" aria-label={`${siteConfig.brandName} home`}>
+          <svg viewBox="0 0 32 32" class="h-8 w-8" aria-hidden="true">
+            <rect width="32" height="32" fill="var(--bg-inverse)" />
+            <rect x="9" y="5" width="14" height="3" fill="var(--text-inverse)" />
+            <circle cx="16" cy="19" r="8" fill="none" stroke="var(--accent)" stroke-width="3.5" />
+            <circle cx="16" cy="19" r="2.2" fill="var(--text-inverse)" />
+          </svg>
+          <span class="leading-none">
+            <span class="block text-[17px] font-semibold tracking-tight">{siteConfig.brandShort}</span>
+            <span class="block font-mono text-[10px] uppercase tracking-[0.12em] text-fg-3">{siteConfig.brandSuffix}</span>
+          </span>
+        </a>
+        <nav class="hidden flex-1 items-center gap-1 xl:flex" aria-label="Main">
+          {nav.map((n) => (
+            <a
+              href={n.href}
+              class:list={[
+                'relative px-2.5 py-2 text-[14px] whitespace-nowrap transition-colors hover:text-fg',
+                isActive(n.match) ? 'text-fg after:absolute after:inset-x-2.5 after:-bottom-[13px] after:h-0.5 after:bg-accent' : 'text-fg-2',
+              ]}
+              aria-current={isActive(n.match) ? 'page' : undefined}
+            >
+              {n.label}
+            </a>
+          ))}
+        </nav>
+        <div class="ml-auto flex items-center gap-2">
+          <a href="/quote" class="btn btn-primary btn-sm hidden lg:inline-flex">Request Bulk Quote</a>
+          <QuoteCartButton client:load />
+          <details class="group relative xl:hidden">
+            <summary class="btn btn-ghost btn-sm list-none [&::-webkit-details-marker]:hidden" aria-label="Menu">
+              <svg viewBox="0 0 20 20" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" /></svg>
+            </summary>
+            <nav class="absolute right-0 top-full mt-2 w-64 border border-line bg-surface py-1 shadow-xl" aria-label="Mobile">
+              {nav.map((n) => (
+                <a href={n.href} class:list={['block px-4 py-2.5 text-sm hover:bg-elevated', isActive(n.match) ? 'text-accent' : '']}>{n.label}</a>
+              ))}
+              <a href="/quote" class="block border-t border-line px-4 py-2.5 text-sm font-medium hover:bg-elevated">Request Bulk Quote</a>
+              <a href={brochureHref} class="block px-4 py-2.5 text-sm hover:bg-elevated">{brochureLabel}</a>
+            </nav>
+          </details>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="mt-20 border-t border-line bg-surface">
+      <div class="container-x grid gap-10 py-12 md:grid-cols-12">
+        <div class="md:col-span-4">
+          <p class="text-lg font-semibold">{siteConfig.brandName}</p>
+          <p class="mt-2 max-w-sm text-sm text-fg-2">{siteConfig.tagline}</p>
+          <div class="mt-4 flex flex-wrap gap-1.5">
+            {siteConfig.certifications.map((c) => <span class="badge">{c}</span>)}
+          </div>
+        </div>
+        <div class="md:col-span-3">
+          <p class="eyebrow mb-3">Product Series</p>
+          <ul class="space-y-1.5 text-sm">
+            {seriesGroups.map((g) => <li><a href={groupHref(g)} class="text-fg-2 hover:text-fg">{g.title}</a></li>)}
+          </ul>
+        </div>
+        <div class="md:col-span-2">
+          <p class="eyebrow mb-3">Company</p>
+          <ul class="space-y-1.5 text-sm">
+            <li><a href="/products" class="text-fg-2 hover:text-fg">Spec Finder</a></li>
+            <li><a href="/industries" class="text-fg-2 hover:text-fg">Industries</a></li>
+            <li><a href="/technical-guide" class="text-fg-2 hover:text-fg">Technical Guide</a></li>
+            <li><a href="/about" class="text-fg-2 hover:text-fg">About &amp; Quality</a></li>
+            <li><a href="/quote" class="text-fg-2 hover:text-fg">Quote Cart</a></li>
+            <li><a href="/contact" class="text-fg-2 hover:text-fg">Contact</a></li>
+          </ul>
+        </div>
+        <div class="md:col-span-3">
+          <p class="eyebrow mb-3">Sales &amp; Factory</p>
+          <address class="space-y-1.5 text-sm not-italic text-fg-2">
+            <p>{siteConfig.contact.address}</p>
+            <p><a href={telLink()} class="num hover:text-fg">{siteConfig.contact.phone}</a></p>
+            <p><a href={`mailto:${siteConfig.contact.email}`} class="hover:text-fg">{siteConfig.contact.email}</a></p>
+            <p class="num font-mono text-xs">GSTIN {siteConfig.contact.gstinPlaceholder}</p>
+          </address>
+        </div>
+      </div>
+      <div class="border-t border-line">
+        <div class="container-x flex flex-col justify-between gap-2 py-4 text-xs text-fg-3 sm:flex-row">
+          <p>© {year} {siteConfig.brandName}. All rights reserved.</p>
+          <p>Specifications are subject to change without notice. Load ratings are per caster.</p>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Mobile action bar -->
+    <div class="fixed inset-x-0 bottom-0 z-30 grid h-14 grid-cols-3 border-t border-line bg-surface text-[12px] font-medium md:hidden">
+      <a href={telLink()} class="flex items-center justify-center border-r border-line">Call</a>
+      <a href={whatsappLink(`Hello ${siteConfig.brandName}, I have a caster enquiry.`)} target="_blank" rel="noopener" class="flex items-center justify-center border-r border-line">WhatsApp</a>
+      <a href="/products" class="flex items-center justify-center bg-accent text-accent-fg">Spec Finder</a>
+    </div>
+
+    <QuoteDrawer client:idle />
+
+    <script>
+      const KEY = 'theme';
+      const root = document.documentElement;
+      const sync = () => {
+        document.querySelectorAll<HTMLButtonElement>('[data-set-theme]').forEach((b) => {
+          const on = b.dataset.setTheme === root.dataset.theme;
+          b.setAttribute('aria-pressed', String(on));
+          b.classList.toggle('bg-inverse', on);
+          b.classList.toggle('text-fg-inverse', on);
+          b.classList.toggle('text-fg-3', !on);
+        });
+      };
+      document.querySelectorAll<HTMLButtonElement>('[data-set-theme]').forEach((b) =>
+        b.addEventListener('click', () => {
+          root.dataset.theme = b.dataset.setTheme;
+          try { localStorage.setItem(KEY, b.dataset.setTheme!); } catch {}
+          sync();
+        }),
+      );
+      window.addEventListener('storage', (e) => {
+        if (e.key === KEY && (e.newValue === 'precision' || e.newValue === 'industrial')) {
+          root.dataset.theme = e.newValue;
+          sync();
+        }
+      });
+      sync();
+      // Close the mobile menu after picking a link (incl. same-page anchors)
+      document.querySelectorAll('details nav a').forEach((a) =>
+        a.addEventListener('click', () => a.closest('details')?.removeAttribute('open')),
+      );
+    </script>
+  </body>
+</html>
