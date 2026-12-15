@@ -1,15 +1,13 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
-import netlify from '@astrojs/netlify';
 import tailwindcss from '@tailwindcss/vite';
 
-// Pages are prerendered (static). Only /api/rfq opts into on-demand rendering,
-// which the Netlify adapter turns into a Netlify Function.
+// Fully static site. The only server code is the RFQ endpoint, which lives in
+// netlify/functions/rfq.mts and is deployed by Netlify as a function at /api/rfq.
 export default defineConfig({
   site: 'https://www.example.com', // TODO: set the production domain
   output: 'static',
-  adapter: netlify(),
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],

@@ -11,7 +11,6 @@
     "build:catalog": "node scripts/build-catalog.mjs"
   },
   "dependencies": {
-    "@astrojs/netlify": "^8.2.15",
     "@astrojs/react": "^7.1.9",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",

@@ -1,6 +1,9 @@
 /**
  * POST /api/rfq — RFQ (from /quote) and general inquiries (from /contact).
  *
+ * A plain Netlify Function (the Astro site itself is fully static). Netlify bundles
+ * it and serves it at /api/rfq via `config.path` below. Run locally with `npx netlify dev`.
+ *
  * Delivery, in order of preference (see .env.example):
  *   1. RESEND_API_KEY            -> email via Resend HTTP API
  *   2. SMTP_HOST (+ nodemailer)  -> email via SMTP; nodemailer is loaded only if installed
@@ -8,12 +11,11 @@
  *   none                         -> mock mode: logged to the server console, still returns ok
  * Any configured channel that fails returns 502 so the buyer is told to use WhatsApp/email.
  */
-import type { APIRoute } from 'astro';
-import { siteConfig } from '@/config/siteConfig';
+import { siteConfig } from '../../src/config/siteConfig.ts';
 
-export const prerender = false;
+export const config = { path: '/api/rfq' };
 
-const env = (k: string) => (typeof process !== 'undefined' ? process.env[k] : undefined) || (import.meta.env[k] as string | undefined) || '';
+const env = (k: string) => process.env[k] || '';
 
 interface Item { modelNo: string; variant: string | null; qty: number; description: string }
 interface Payload {
@@ -156,7 +158,8 @@ async function deliver(p: Payload, ref: string): Promise<{ channel: string }> {
   return { channel: 'mock' };
 }
 
-export const POST: APIRoute = async ({ request }) => {
+export default async (request: Request): Promise<Response> => {
+  if (request.method !== 'POST') return json(405, { ok: false, error: 'Use POST' });
   if (!request.headers.get('content-type')?.includes('application/json')) return json(415, { ok: false, error: 'Expected JSON' });
   const raw = await request.text();
   if (raw.length > 100_000) return json(413, { ok: false, error: 'Request too large' });
@@ -181,4 +184,3 @@ export const POST: APIRoute = async ({ request }) => {
   }
 };
 
-export const ALL: APIRoute = () => json(405, { ok: false, error: 'Use POST' });
