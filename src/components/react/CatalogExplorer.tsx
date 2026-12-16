@@ -19,11 +19,12 @@ interface Filters {
   mount: Set<string>;
   duty: Set<string>;
   dia: Set<string>;
+  bearing: Set<string>;
   series: Set<string>;
   minLoad: number;
   basis: Basis;
 }
-type FacetName = 'material' | 'bracket' | 'mount' | 'duty' | 'dia';
+type FacetName = 'material' | 'bracket' | 'mount' | 'duty' | 'bearing' | 'dia';
 
 const SWATCH: Record<TreadColor, string> = {
   red: '#DC2626', blue: '#2563EB', ivory: '#EDE8DA', charcoal: '#3B424C', steel: '#A9B2BC',
@@ -42,13 +43,14 @@ const FACET_VALUES: Record<FacetName, string[]> = {
   bracket: uniq(skus.map((s) => s.bracketCategory as string)).sort(orderBy(BRACKET_ORDER)),
   mount: uniq(skus.map((s) => s.mountingType as string)).sort(orderBy(MOUNT_ORDER)),
   duty: uniq(skus.map((s) => s.dutyRating as string)).sort(orderBy(DUTY_ORDER)),
+  bearing: uniq(skus.map((s) => s.wheelBearing).filter(Boolean)).sort((a, b) => a.localeCompare(b)),
   dia: uniq(skus.map((s) => s.diameterMm)).sort((a, b) => a - b).map(String),
 };
 const FACET_LABEL: Record<FacetName, string> = {
-  material: 'Wheel Material', bracket: 'Bracket Category', mount: 'Mounting Type', duty: 'Duty Rating', dia: 'Wheel Diameter (mm)',
+  material: 'Wheel Material', bracket: 'Bracket Category', mount: 'Mounting Type', duty: 'Duty Rating', bearing: 'Wheel Bearing', dia: 'Wheel Diameter (mm)',
 };
 const facetValue = (s: Sku, f: FacetName): string =>
-  f === 'material' ? s.materialKey : f === 'bracket' ? s.bracketCategory : f === 'mount' ? s.mountingType : f === 'duty' ? s.dutyRating : String(s.diameterMm);
+  f === 'material' ? s.materialKey : f === 'bracket' ? s.bracketCategory : f === 'mount' ? s.mountingType : f === 'duty' ? s.dutyRating : f === 'bearing' ? s.wheelBearing : String(s.diameterMm);
 const valueLabel = (f: FacetName, v: string) => (f === 'material' ? materials[v as MaterialKey]?.label ?? v : f === 'dia' ? `Ø${v}` : v);
 
 const MAX_LOAD = Math.max(...skus.flatMap((s) => [s.dynamicLoadKg ?? 0, s.staticLoadKg ?? 0]));
@@ -64,12 +66,12 @@ const haystack = new Map(
 );
 
 const emptyFilters = (): Filters => ({
-  q: '', material: new Set(), bracket: new Set(), mount: new Set(), duty: new Set(), dia: new Set(), series: new Set(), minLoad: 0, basis: 'dynamic',
+  q: '', material: new Set(), bracket: new Set(), mount: new Set(), duty: new Set(), dia: new Set(), bearing: new Set(), series: new Set(), minLoad: 0, basis: 'dynamic',
 });
 
 function matches(s: Sku, f: Filters, except?: FacetName) {
   if (f.series.size && !f.series.has(s.seriesKey)) return false;
-  for (const name of ['material', 'bracket', 'mount', 'duty', 'dia'] as FacetName[]) {
+  for (const name of ['material', 'bracket', 'mount', 'duty', 'bearing', 'dia'] as FacetName[]) {
     if (name === except) continue;
     const set = f[name];
     if (set.size && !set.has(facetValue(s, name))) return false;
@@ -85,7 +87,7 @@ function matches(s: Sku, f: Filters, except?: FacetName) {
 // ---------------------------------------------------------------------------
 // URL <-> filters
 // ---------------------------------------------------------------------------
-const LIST_PARAMS: (FacetName | 'series')[] = ['material', 'bracket', 'mount', 'duty', 'dia', 'series'];
+const LIST_PARAMS: (FacetName | 'series')[] = ['material', 'bracket', 'mount', 'duty', 'bearing', 'dia', 'series'];
 function readUrl(): { f: Filters; view: 'table' | 'grid'; variant: BracketVariant } {
   const p = new URLSearchParams(location.search);
   const f = emptyFilters();
@@ -167,7 +169,7 @@ export default function CatalogExplorer() {
       return { ...prev, [name]: next };
     });
   const activeCount =
-    (f.q ? 1 : 0) + f.material.size + f.bracket.size + f.mount.size + f.duty.size + f.dia.size + (f.series.size ? 1 : 0) + (f.minLoad ? 1 : 0);
+    (f.q ? 1 : 0) + f.material.size + f.bracket.size + f.mount.size + f.duty.size + f.bearing.size + f.dia.size + (f.series.size ? 1 : 0) + (f.minLoad ? 1 : 0);
   const clearAll = () => setF((p) => ({ ...emptyFilters(), basis: p.basis }));
   const sortBy = (key: SortKey) =>
     setSort((s) => (s.key !== key ? { key, dir: key === 'modelNo' ? 1 : -1 } : s.dir === (key === 'modelNo' ? 1 : -1) ? { key, dir: s.dir === 1 ? -1 : 1 } : { key: 'catalog', dir: 1 }));
@@ -209,7 +211,7 @@ export default function CatalogExplorer() {
             <p className="mt-1.5 text-[11px] text-fg-3">Every series is built in all three configurations.</p>
           </fieldset>
 
-          {(['material', 'bracket', 'mount', 'duty'] as FacetName[]).map((name) => (
+          {(['material', 'bracket', 'mount', 'duty', 'bearing'] as FacetName[]).map((name) => (
             <fieldset key={name} className="border-t border-line pt-4">
               <legend className="eyebrow mb-2">{FACET_LABEL[name]}</legend>
               <ul className="space-y-0.5">
@@ -354,7 +356,7 @@ export default function CatalogExplorer() {
                 Series: {[...f.series].map((k) => seriesLabel.get(k) ?? k).join(', ')}
               </Chip>
             )}
-            {(['material', 'bracket', 'mount', 'duty', 'dia'] as FacetName[]).flatMap((name) =>
+            {(['material', 'bracket', 'mount', 'duty', 'bearing', 'dia'] as FacetName[]).flatMap((name) =>
               [...f[name]].map((v) => (
                 <Chip key={`${name}-${v}`} onRemove={() => toggle(name, v)}>{valueLabel(name, v)}</Chip>
               )),

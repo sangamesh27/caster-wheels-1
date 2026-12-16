@@ -1,46 +1,65 @@
 #!/usr/bin/env node
 /**
- * Excel -> static catalogue.
+ * Spreadsheet (CSV or XLSX) -> static catalogue.
  *
- *   npm run build:catalog                     # looks for Kingcraft_Caster_Models_Catalog.xlsx in ./ and ./data/
- *   npm run build:catalog -- path/to/file.xlsx
+ *   npm run build:catalog                     # finds Caster_Wheels_Catalog*.csv / .xlsx in ./ or ./data/
+ *   npm run build:catalog -- path/to/file.csv
  *
- * Reads the "All Models" sheet and writes:
+ * CSV (recommended): Google Sheets -> File -> Download -> CSV, with the "All Models" tab open.
+ *   Google names it "Caster_Wheels_Catalog - All Models.csv"; that name is picked up as-is.
+ * XLSX: must contain a sheet named "All Models".
+ *
+ * Writes:
  *   src/data/catalog.json   every SKU + per-material technical data + series summary
  *   src/types/catalog.ts    TypeScript types for the above
  *
  * Fails (exit 1) on missing columns, duplicate Model Nos or rows without a model number,
  * so a bad spreadsheet never silently ships.
  */
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
-import { resolve, basename, dirname } from 'node:path';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { resolve, basename, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import XLSX from 'xlsx';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const EXPECTED_FILE = 'Kingcraft_Caster_Models_Catalog.xlsx';
+const EXPECTED_STEM = 'Caster_Wheels_Catalog';
+const NAME_RE = /^Caster_Wheels_Catalog.*\.(csv|xlsx)$/i;
 const SHEET = 'All Models';
 
 // ---------------------------------------------------------------------------
 // Locate the workbook
 // ---------------------------------------------------------------------------
 const argPath = process.argv[2];
-const candidates = argPath
-  ? [resolve(process.cwd(), argPath)]
-  : [resolve(ROOT, EXPECTED_FILE), resolve(ROOT, 'data', EXPECTED_FILE)];
-const inputPath = candidates.find((p) => existsSync(p));
-if (!inputPath) {
-  console.error(`\n✖ Catalogue spreadsheet not found. Looked in:\n  ${candidates.join('\n  ')}`);
-  console.error(`\nPlace ${EXPECTED_FILE} in the project root or /data and run again.\n`);
+const searchDirs = [ROOT, resolve(ROOT, 'data')];
+const found = argPath
+  ? [resolve(process.cwd(), argPath)].filter((p) => existsSync(p))
+  : searchDirs.flatMap((d) => (existsSync(d) ? readdirSync(d).filter((n) => NAME_RE.test(n)).map((n) => resolve(d, n)) : []));
+if (found.length > 1) {
+  console.error(`\n✖ More than one catalogue file found. Keep one, or pass the path explicitly:\n  ${found.join('\n  ')}\n`);
   process.exit(1);
 }
-const isSample = basename(inputPath) !== EXPECTED_FILE;
-
-const wb = XLSX.read(readFileSync(inputPath), { type: 'buffer' });
-const ws = wb.Sheets[SHEET];
-if (!ws) {
-  console.error(`✖ Sheet "${SHEET}" not found. Sheets in workbook: ${wb.SheetNames.join(', ')}`);
+const inputPath = found[0];
+if (!inputPath) {
+  console.error(`\n✖ Catalogue spreadsheet not found${argPath ? `: ${argPath}` : ` in:\n  ${searchDirs.join('\n  ')}`}`);
+  console.error(`\nExport the "All Models" tab as CSV (or the workbook as .xlsx), name it ${EXPECTED_STEM}.csv, put it in the project root or /data, and run again.\n`);
   process.exit(1);
+}
+const isCsv = extname(inputPath).toLowerCase() === '.csv';
+const isSample = !basename(inputPath).toLowerCase().startsWith(EXPECTED_STEM.toLowerCase());
+
+let ws;
+if (isCsv) {
+  // raw: keep every cell as text (stops "25+25" or "1-2" being read as numbers or dates); num() parses numbers.
+  const text = readFileSync(inputPath, 'utf8').replace(/^\uFEFF/, '');
+  const wb = XLSX.read(text, { type: 'string', raw: true });
+  ws = wb.Sheets[wb.SheetNames[0]];
+} else {
+  const wb = XLSX.read(readFileSync(inputPath), { type: 'buffer' });
+  ws = wb.Sheets[SHEET];
+  if (!ws) {
+    console.error(`✖ Sheet "${SHEET}" not found. Sheets in workbook: ${wb.SheetNames.join(', ')}`);
+    process.exit(1);
+  }
 }
 /** @type {Record<string, unknown>[]} */
 const rawRows = XLSX.utils.sheet_to_json(ws, { defval: '', raw: true });
@@ -72,14 +91,16 @@ const headers = Object.keys(rawRows[0] ?? {});
 const headerByNorm = new Map(headers.map((h) => [norm(h), h]));
 /** @type {Record<string, string>} */
 const colMap = {};
+/** Columns that may be absent; their values are derived instead. */
+const OPTIONAL = new Set(['puMoved']);
 const missing = [];
 for (const [field, label] of Object.entries(COLUMNS)) {
   const h = headerByNorm.get(norm(label));
   if (h) colMap[field] = h;
-  else missing.push(label);
+  else if (!OPTIONAL.has(field)) missing.push(label);
 }
 if (missing.length) {
-  console.error(`✖ Missing column(s) in "${SHEET}": ${missing.join(', ')}`);
+  console.error(`✖ Missing column(s) in ${basename(inputPath)}: ${missing.join(', ')}`);
   console.error(`  Found: ${headers.join(' | ')}`);
   process.exit(1);
 }
@@ -307,7 +328,10 @@ rawRows.forEach((r, i) => {
     id,
     modelNo,
     originalModelNo: text(get('originalModelNo')) || modelNo,
-    isPuPrefixed: /^y(es)?$/i.test(str(get('puMoved'))),
+    // "PU Moved?" column if present; otherwise: Model No starts with PU/ and differs from the original ref.
+    isPuPrefixed: colMap.puMoved
+      ? /^y(es)?$/i.test(str(get('puMoved')))
+      : /^PU\//i.test(modelNo) && text(get('originalModelNo')) !== '' && text(get('originalModelNo')) !== modelNo,
     seriesKey,
     bracketCategory,
     bracketKey: bKey,

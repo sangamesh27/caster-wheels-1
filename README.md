@@ -6,7 +6,7 @@ Astro 7 + React islands + Tailwind v4. The Astro site is fully static; the only 
 
 | Command | What it does |
 |---|---|
-| `npm run build:catalog` | Reads `Kingcraft_Caster_Models_Catalog.xlsx` (project root or `/data`), sheet **All Models** → writes `src/data/catalog.json` + `src/types/catalog.ts`. Stops with an error on missing columns, duplicate Model Nos or unknown wheel materials. |
+| `npm run build:catalog` | Reads `Caster_Wheels_Catalog*.csv` (recommended: Google Sheets → File → Download → CSV on the **All Models** tab) or `.xlsx` (needs an **All Models** sheet) from the project root or `/data` → writes `src/data/catalog.json` + `src/types/catalog.ts`. Stops with an error on missing columns, duplicate Model Nos or unknown wheel materials. |
 | `npm run dev` | Dev server |
 | `npm run build` | Type check (`astro check`) + production build |
 | `npx netlify dev` | Run the site locally **with** the `/api/rfq` function (plain `npm run dev` has no API, so forms show an error) |
