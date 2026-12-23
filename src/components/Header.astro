@@ -1,0 +1,126 @@
+---
+import { ChevronDown, Mail, MapPin, Menu, Phone, X } from 'lucide-react';
+import { siteConfig, telLink } from '@/config/siteConfig';
+import { categories, categoryHref } from '@/data/categories';
+import QuoteButton from '@/components/react/QuoteButton';
+import Logo from './Logo.astro';
+
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const c = siteConfig.contact;
+const isProducts = path.startsWith('/products');
+const navLink = (active: boolean) => [
+  'flex h-13 items-center px-5 font-head text-[14px] font-semibold text-white transition-colors hover:bg-red',
+  active && 'bg-red',
+];
+const mobileLink = 'flex min-h-12 w-full items-center justify-between border-b border-navy-2 px-5 text-left font-head text-[15px] font-semibold text-white';
+---
+<!-- Tier 1: logo + contact blocks -->
+<div class="border-b border-line bg-white">
+  <div class="container-x flex items-center justify-between gap-6 py-3 md:py-4">
+    <Logo showIso />
+    <ul class="hidden items-center divide-x divide-line-2 text-[13px] leading-snug nav:flex">
+      <li class="flex items-center gap-3 px-3 xl:px-5">
+        <MapPin size={26} strokeWidth={1.75} className="shrink-0 text-red" aria-hidden />
+        <address class="not-italic">{c.addressLines.map((l) => <span class="block whitespace-nowrap">{l}</span>)}</address>
+      </li>
+      <li class="flex items-center gap-3 px-3 xl:px-5">
+        <Mail size={26} strokeWidth={1.75} className="shrink-0 text-red" aria-hidden />
+        <div><span class="block text-ink-2">Send your mail at</span><a href={`mailto:${c.email}`} class="font-semibold hover:text-red">{c.email}</a></div>
+      </li>
+      <li class="flex items-center gap-3 pl-3 xl:pl-5">
+        <Phone size={26} strokeWidth={1.75} className="shrink-0 text-red" aria-hidden />
+        <div>
+          <span class="block text-ink-2">Contact Number</span>
+          {c.phones.map((p) => <a href={telLink(p)} class="num block font-semibold whitespace-nowrap hover:text-red">{p}</a>)}
+        </div>
+      </li>
+    </ul>
+    <div class="flex gap-2 nav:hidden">
+      <a href={`mailto:${c.email}`} class="grid h-11 w-11 place-items-center rounded border border-line-2 text-red" aria-label={`Email ${c.email}`}><Mail size={20} aria-hidden /></a>
+      <a href={telLink(c.phones[0])} class="grid h-11 w-11 place-items-center rounded border border-line-2 text-red" aria-label={`Call ${c.phones[0]}`}><Phone size={20} aria-hidden /></a>
+    </div>
+  </div>
+</div>
+
+<!-- Tier 2: navigation bar -->
+<header class="on-dark sticky top-0 z-40 bg-navy" data-header>
+  <div class="container-x flex h-13 items-center justify-between">
+    <nav class="hidden nav:block" aria-label="Main">
+      <ul class="-ml-5 flex">
+        <li><a href="/" class:list={navLink(path === '/')} aria-current={path === '/' ? 'page' : undefined}>Home</a></li>
+        <li><a href="/about" class:list={navLink(path === '/about')} aria-current={path === '/about' ? 'page' : undefined}>About</a></li>
+        <li class="relative" data-dropdown>
+          <button type="button" class:list={[navLink(isProducts), 'gap-1.5']} aria-expanded="false" aria-controls="products-menu">
+            Products <ChevronDown size={16} aria-hidden />
+          </button>
+          <ul id="products-menu" hidden class="absolute top-full left-0 w-[430px] border border-t-0 border-line-2 bg-white py-1 shadow-lg">
+            {categories.map((cat) => (
+              <li class="border-b border-line">
+                <a href={categoryHref(cat.slug)} class:list={['block px-4 py-2 text-[14px] text-ink hover:bg-red hover:text-white focus-visible:outline-red!', path === categoryHref(cat.slug) && 'font-semibold text-red']}>{cat.title}</a>
+              </li>
+            ))}
+            <li><a href="/products" class="block px-4 py-2 text-[14px] font-semibold text-red hover:bg-red hover:text-white focus-visible:outline-red!">View All Products</a></li>
+          </ul>
+        </li>
+        <li><a href="/contact?subject=catalogue" data-open-catalogue aria-haspopup="dialog" class:list={navLink(false)}>Catalogue</a></li>
+        <li><a href="/contact" class:list={navLink(path === '/contact')} aria-current={path === '/contact' ? 'page' : undefined}>Contact</a></li>
+      </ul>
+    </nav>
+    <button type="button" class="-ml-2 flex h-11 items-center gap-2 px-2 font-head text-[14px] font-semibold text-white nav:hidden" data-menu-button aria-expanded="false" aria-controls="mobile-menu">
+      <span data-icon-open><Menu size={22} aria-hidden /></span><span data-icon-close hidden><X size={22} aria-hidden /></span> Menu
+    </button>
+    <QuoteButton client:load />
+  </div>
+
+  <nav id="mobile-menu" hidden class="absolute inset-x-0 top-full max-h-[calc(100dvh-3.25rem)] overflow-y-auto bg-navy shadow-lg nav:hidden!" aria-label="Mobile">
+    <a href="/" class={mobileLink}>Home</a>
+    <a href="/about" class={mobileLink}>About</a>
+    <button type="button" class={mobileLink} data-accordion aria-expanded="false" aria-controls="mobile-products">Products <ChevronDown size={18} aria-hidden /></button>
+    <ul id="mobile-products" hidden class="bg-footer">
+      {categories.map((cat) => <li><a href={categoryHref(cat.slug)} class="block border-b border-navy px-7 py-3 text-[14px] text-slate-200">{cat.title}</a></li>)}
+      <li><a href="/products" class="block border-b border-navy px-7 py-3 text-[14px] font-semibold text-white">View All Products</a></li>
+    </ul>
+    <a href="/contact?subject=catalogue" data-open-catalogue aria-haspopup="dialog" class={mobileLink}>Catalogue</a>
+    <a href="/contact" class={mobileLink}>Contact</a>
+  </nav>
+</header>
+
+<script>
+  const show = (btn: Element, panel: HTMLElement, open: boolean) => {
+    btn.setAttribute('aria-expanded', String(open));
+    panel.hidden = !open;
+  };
+
+  // Desktop dropdown: hover for mouse, click / Enter for touch and keyboard
+  const dd = document.querySelector<HTMLElement>('[data-dropdown]')!;
+  const ddBtn = dd.querySelector('button')!;
+  const ddMenu = document.getElementById('products-menu')!;
+  let byHover = false;
+  dd.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && ddMenu.hidden) { byHover = true; show(ddBtn, ddMenu, true); } });
+  dd.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') show(ddBtn, ddMenu, false); });
+  // The hover that precedes a mouse click has already opened the menu, so that click keeps it open.
+  ddBtn.addEventListener('click', () => { show(ddBtn, ddMenu, byHover || !!ddMenu.hidden); byHover = false; });
+  dd.addEventListener('focusout', (e) => { if (e.relatedTarget && !dd.contains(e.relatedTarget as Node)) show(ddBtn, ddMenu, false); });
+
+  // Mobile menu
+  const menuBtn = document.querySelector<HTMLElement>('[data-menu-button]')!;
+  const menu = document.getElementById('mobile-menu')!;
+  const setMenu = (open: boolean) => {
+    show(menuBtn, menu, open);
+    menuBtn.querySelector<HTMLElement>('[data-icon-open]')!.hidden = open;
+    menuBtn.querySelector<HTMLElement>('[data-icon-close]')!.hidden = !open;
+  };
+  menuBtn.addEventListener('click', () => setMenu(!!menu.hidden));
+  const acc = document.querySelector('[data-accordion]')!;
+  const accPanel = document.getElementById('mobile-products')!;
+  acc.addEventListener('click', () => show(acc, accPanel, !!accPanel.hidden));
+
+  const closeAll = () => { show(ddBtn, ddMenu, false); setMenu(false); };
+  document.addEventListener('close-menus', closeAll);
+  document.addEventListener('click', (e) => { if (!(e.target as Element).closest('[data-header]')) closeAll(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!ddMenu.hidden) { if (dd.contains(document.activeElement)) ddBtn.focus(); show(ddBtn, ddMenu, false); }
+    if (!menu.hidden) { setMenu(false); menuBtn.focus(); }
+  });
+</script>

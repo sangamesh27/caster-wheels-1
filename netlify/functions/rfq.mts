@@ -1,5 +1,6 @@
 /**
- * POST /api/rfq — RFQ (from /quote) and general inquiries (from /contact).
+ * POST /api/rfq — quote requests (/quote), general inquiries (/contact)
+ * and catalogue downloads (site-wide popup), told apart by `type`.
  *
  * A plain Netlify Function (the Astro site itself is fully static). Netlify bundles
  * it and serves it at /api/rfq via `config.path` below. Run locally with `npx netlify dev`.
@@ -18,8 +19,12 @@ export const config = { path: '/api/rfq' };
 const env = (k: string) => process.env[k] || '';
 
 interface Item { modelNo: string; variant: string | null; qty: number; description: string }
+type SubmissionType = 'rfq' | 'inquiry' | 'catalogue';
+const REF_PREFIX: Record<SubmissionType, string> = { rfq: 'RFQ', inquiry: 'INQ', catalogue: 'CAT' };
+const typeOf = (v: unknown): SubmissionType => (v === 'inquiry' || v === 'catalogue' ? v : 'rfq');
+
 interface Payload {
-  kind: 'rfq' | 'inquiry';
+  type: SubmissionType;
   subject?: string;
   buyer: { company: string; name: string; email: string; phone: string; city: string; notes: string };
   items: Item[];
@@ -34,7 +39,7 @@ const json = (status: number, body: object) =>
 
 function parse(body: any): { data?: Payload; error?: string } {
   if (!body || typeof body !== 'object') return { error: 'Invalid request' };
-  const kind = body.kind === 'inquiry' ? 'inquiry' : 'rfq';
+  const type = typeOf(body.type);
   const b = body.buyer ?? {};
   const buyer = {
     company: clip(b.company, 120),
@@ -56,18 +61,18 @@ function parse(body: any): { data?: Payload; error?: string } {
       description: clip(i?.description, 200),
     }))
     .filter((i) => i.modelNo);
-  if (kind === 'rfq') {
-    if (buyer.company.length < 2) return { error: 'Company name is required' };
+  if (type !== 'inquiry' && buyer.company.length < 2) return { error: 'Company name is required' };
+  if (type === 'rfq') {
     if (buyer.city.length < 2) return { error: 'Delivery city is required' };
     if (!items.length) return { error: 'The quote cart is empty' };
-  } else if (buyer.notes.length < 5) {
+  } else if (type === 'inquiry' && buyer.notes.length < 5) {
     return { error: 'Please describe your requirement' };
   }
-  return { data: { kind, subject: clip(body.subject, 40) || undefined, buyer, items } };
+  return { data: { type, subject: type === 'catalogue' ? 'Catalogue download' : clip(body.subject, 40) || undefined, buyer, items: type === 'rfq' ? items : [] } };
 }
 
 function render(p: Payload, ref: string) {
-  const title = p.kind === 'rfq' ? `${ref} — ${p.buyer.company} (${p.items.length} lines)` : `${ref} — ${p.buyer.name}${p.buyer.company ? `, ${p.buyer.company}` : ''}`;
+  const title = p.type === 'rfq' ? `${ref} — ${p.buyer.company} (${p.items.length} lines)` : `${ref} — ${p.buyer.name}${p.buyer.company ? `, ${p.buyer.company}` : ''}`;
   const rows: [string, string][] = [
     ['Company', p.buyer.company], ['Contact', p.buyer.name], ['Email', p.buyer.email], ['Phone / WhatsApp', p.buyer.phone],
     ['Delivery', p.buyer.city], ['Topic', p.subject ?? ''], ['Notes', p.buyer.notes],
@@ -80,12 +85,12 @@ function render(p: Payload, ref: string) {
     ...(p.items.length ? ['', `Total: ${p.items.reduce((a, i) => a + i.qty, 0)} pcs`] : []),
   ].join('\n');
   const cell = 'border:1px solid #CBD5E1;padding:6px 10px;font:13px/1.4 Arial,sans-serif;';
-  const html = `<div style="font:14px/1.5 Arial,sans-serif;color:#0F172A">
+  const html = `<div style="font:14px/1.5 Arial,sans-serif;color:#1A2332">
 <h2 style="font-size:18px;margin:0 0 12px">${esc(title)}</h2>
 <table style="border-collapse:collapse;margin-bottom:16px">${filled
     .map(([k, v]) => `<tr><th style="${cell}background:#F1F5F9;text-align:left">${esc(k)}</th><td style="${cell}white-space:pre-wrap">${esc(v)}</td></tr>`)
     .join('')}</table>
-${p.items.length ? `<table style="border-collapse:collapse"><tr>${['#', 'Model No', 'Configuration', 'Qty'].map((h) => `<th style="${cell}background:#0F172A;color:#fff;text-align:left">${h}</th>`).join('')}</tr>${p.items
+${p.items.length ? `<table style="border-collapse:collapse"><tr>${['#', 'Model No', 'Configuration', 'Qty'].map((h) => `<th style="${cell}background:#1A2332;color:#fff;text-align:left">${h}</th>`).join('')}</tr>${p.items
     .map((i, n) => `<tr><td style="${cell}">${n + 1}</td><td style="${cell}font-family:monospace">${esc(i.modelNo)}</td><td style="${cell}">${esc(i.variant ?? 'N/A')}</td><td style="${cell}text-align:right">${i.qty}</td></tr>`)
     .join('')}</table>` : ''}
 </div>`;
@@ -169,7 +174,7 @@ export default async (request: Request): Promise<Response> => {
   } catch {
     return json(400, { ok: false, error: 'Invalid JSON' });
   }
-  const ref = `${body?.kind === 'inquiry' ? 'INQ' : 'RFQ'}-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const ref = `${REF_PREFIX[typeOf(body?.type)]}-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   // Honeypot: bots fill hidden fields. Pretend success, deliver nothing.
   if (body?.website) return json(200, { ok: true, ref });
 
@@ -180,7 +185,7 @@ export default async (request: Request): Promise<Response> => {
     return json(200, { ok: true, ref, channel });
   } catch (err) {
     console.error('[rfq] delivery failed', err);
-    return json(502, { ok: false, error: `We could not deliver your request. Please WhatsApp ${siteConfig.contact.phone} or email ${siteConfig.contact.email}.` });
+    return json(502, { ok: false, error: `We could not deliver your request. Please WhatsApp ${siteConfig.contact.phones[0]} or email ${siteConfig.contact.email}.` });
   }
 };
 

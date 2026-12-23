@@ -1,33 +1,30 @@
 #!/usr/bin/env node
 /**
- * Spreadsheet (CSV or XLSX) -> static catalogue.
+ * Catalogue CSV -> static catalogue.
  *
- *   npm run build:catalog                     # finds Caster_Wheels_Catalog*.csv / .xlsx in ./ or ./data/
+ *   npm run build:catalog                     # finds caster_wheels_catalog*.csv in ./ or ./data/
  *   npm run build:catalog -- path/to/file.csv
  *
- * CSV (recommended): Google Sheets -> File -> Download -> CSV, with the "All Models" tab open.
- *   Google names it "Caster_Wheels_Catalog - All Models.csv"; that name is picked up as-is.
- * XLSX: must contain a sheet named "All Models".
+ * Google Sheets -> File -> Download -> CSV, with the "All Models" tab open. The name Google
+ * gives it ("Caster_Wheels_Catalog - All Models.csv") is picked up as-is; case is ignored.
  *
  * Writes:
  *   src/data/catalog.json   every SKU + per-material technical data + series summary
  *   src/types/catalog.ts    TypeScript types for the above
  *
- * Fails (exit 1) on missing columns, duplicate Model Nos or rows without a model number,
- * so a bad spreadsheet never silently ships.
+ * Fails (exit 1) on missing columns, duplicate Model Nos, rows without a model number or rows
+ * that fit none of the 12 product categories, so a bad spreadsheet never silently ships.
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { resolve, basename, dirname, extname } from 'node:path';
+import { resolve, basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import XLSX from 'xlsx';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const EXPECTED_STEM = 'Caster_Wheels_Catalog';
-const NAME_RE = /^Caster_Wheels_Catalog.*\.(csv|xlsx)$/i;
-const SHEET = 'All Models';
+const NAME_RE = /^caster_wheels_catalog.*\.csv$/i;
+const EXPECTED_SKUS = 424;
 
 // ---------------------------------------------------------------------------
-// Locate the workbook
+// Locate the CSV
 // ---------------------------------------------------------------------------
 const argPath = process.argv[2];
 const searchDirs = [ROOT, resolve(ROOT, 'data')];
@@ -40,29 +37,55 @@ if (found.length > 1) {
 }
 const inputPath = found[0];
 if (!inputPath) {
-  console.error(`\n✖ Catalogue spreadsheet not found${argPath ? `: ${argPath}` : ` in:\n  ${searchDirs.join('\n  ')}`}`);
-  console.error(`\nExport the "All Models" tab as CSV (or the workbook as .xlsx), name it ${EXPECTED_STEM}.csv, put it in the project root or /data, and run again.\n`);
+  console.error(`\n✖ Catalogue CSV not found${argPath ? `: ${argPath}` : ` in:\n  ${searchDirs.join('\n  ')}`}`);
+  console.error('\nExport the "All Models" tab as CSV, name it caster_wheels_catalog.csv, put it in the project root or /data, and run again.\n');
   process.exit(1);
 }
-const isCsv = extname(inputPath).toLowerCase() === '.csv';
-const isSample = !basename(inputPath).toLowerCase().startsWith(EXPECTED_STEM.toLowerCase());
 
-let ws;
-if (isCsv) {
-  // raw: keep every cell as text (stops "25+25" or "1-2" being read as numbers or dates); num() parses numbers.
-  const text = readFileSync(inputPath, 'utf8').replace(/^\uFEFF/, '');
-  const wb = XLSX.read(text, { type: 'string', raw: true });
-  ws = wb.Sheets[wb.SheetNames[0]];
-} else {
-  const wb = XLSX.read(readFileSync(inputPath), { type: 'buffer' });
-  ws = wb.Sheets[SHEET];
-  if (!ws) {
-    console.error(`✖ Sheet "${SHEET}" not found. Sheets in workbook: ${wb.SheetNames.join(', ')}`);
-    process.exit(1);
+/**
+ * RFC 4180 CSV parser: quoted fields, "" escapes, commas and line breaks inside quotes,
+ * CRLF / LF / CR line endings, optional BOM. Every value stays text.
+ * @param {string} src
+ * @returns {string[][]}
+ */
+function parseCsv(src) {
+  const s = src.replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  const endCell = () => { row.push(cell); cell = ''; };
+  const endRow = () => { endCell(); rows.push(row); row = []; };
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (s[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"' && cell === '') quoted = true;
+    else if (c === ',') endCell();
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && s[i + 1] === '\n') i++;
+      endRow();
+    } else cell += c;
   }
+  if (quoted) throw new Error('unterminated quoted value');
+  if (cell !== '' || row.length) endRow();
+  return rows;
 }
-/** @type {Record<string, unknown>[]} */
-const rawRows = XLSX.utils.sheet_to_json(ws, { defval: '', raw: true });
+
+/** @type {string[][]} */
+let table;
+try {
+  table = parseCsv(readFileSync(inputPath, 'utf8'));
+} catch (err) {
+  console.error(`✖ Could not parse ${basename(inputPath)}: ${err instanceof Error ? err.message : err}`);
+  process.exit(1);
+}
+const [headerRow = [], ...body] = table;
+const headers = headerRow.map((h) => h.trim());
+/** @type {Record<string, string>[]} */
+const rawRows = body.map((cells) => Object.fromEntries(headers.map((h, i) => [h, cells[i] ?? ''])));
 
 // ---------------------------------------------------------------------------
 // Column mapping (header match ignores case, spacing and punctuation differences)
@@ -71,7 +94,6 @@ const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
 const COLUMNS = {
   modelNo: 'Model No (Updated)',
   originalModelNo: 'Original Model No',
-  puMoved: 'PU Moved?',
   bracketCategory: 'Bracket Category',
   dutyRating: 'Duty Rating',
   wheelMaterial: 'Wheel Material',
@@ -87,17 +109,14 @@ const COLUMNS = {
   wheelBearing: 'Wheel Bearing',
   brochurePage: 'Brochure Page',
 };
-const headers = Object.keys(rawRows[0] ?? {});
 const headerByNorm = new Map(headers.map((h) => [norm(h), h]));
 /** @type {Record<string, string>} */
 const colMap = {};
-/** Columns that may be absent; their values are derived instead. */
-const OPTIONAL = new Set(['puMoved']);
 const missing = [];
 for (const [field, label] of Object.entries(COLUMNS)) {
   const h = headerByNorm.get(norm(label));
   if (h) colMap[field] = h;
-  else if (!OPTIONAL.has(field)) missing.push(label);
+  else missing.push(label);
 }
 if (missing.length) {
   console.error(`✖ Missing column(s) in ${basename(inputPath)}: ${missing.join(', ')}`);
@@ -122,6 +141,20 @@ const text = (v) => {
   const s = str(v);
   return EMPTY.has(s.toLowerCase()) ? '' : s;
 };
+/**
+ * Model numbers always lead with PU for polyurethane wheels. Rows still ending in "/PU" are
+ * rewritten (SS304M/50X25/PT/PU -> PU/SS304M/50X25/PT). A formula exported as text falls back to
+ * the original reference. Only a final "/PU" segment moves: /APU, /UHMW, /PP, /PN, /BR, /Nylon
+ * and /PVC are left as they are.
+ */
+const isFormula = (v) => /^[=#]/.test(str(v));
+function normalizeModelNo(updated, original) {
+  let m = text(updated);
+  if (!m || isFormula(m)) m = isFormula(original) ? '' : text(original);
+  if (!/\/PU$/i.test(m)) return m;
+  const stem = m.replace(/\/PU$/i, '');
+  return /^PU\//i.test(stem) ? stem : `PU/${stem}`;
+}
 const slugify = (s) =>
   s
     .toLowerCase()
@@ -237,7 +270,7 @@ const SERIES_LABELS = {
   'zinc-die-pressed-pu': 'Zinc Plated Die Pressed PU',
   'zinc-die-pressed-pp': 'Zinc Plated Die Pressed PP',
   'zinc-die-pressed-br': 'Zinc Plated Die Pressed Blue Rubber',
-  phenolic: 'Powder Coated Phenolic (High Temp)',
+  phenolic: 'SS304 Phenolic (High Temp)',
   'powder-coated-pvc': 'Powder Coated PVC',
   'powder-coated-pu': 'Powder Coated PU',
 };
@@ -265,6 +298,26 @@ function seriesKeyFor({ bracket, material, mounting, duty, isTwin }) {
 }
 
 // ---------------------------------------------------------------------------
+// Product category (one per SKU) — slugs must match src/data/categories.ts
+// ---------------------------------------------------------------------------
+const CATEGORY_RULES = {
+  'ss304-fab': { pu: 'ss-fabricated-pu-wheels', uhmw: 'ss-fabricated-uhmw-wheels', apu: 'ss-fabricated-blue-antistatic-wheels' },
+  'ss304-dp': {
+    pu: 'ss-die-pressed-pu-wheels', pp: 'ss-die-pressed-pp-wheels', apu: 'ss-die-pressed-blue-antistatic-wheels',
+    nylon: 'ss-die-pressed-nylon-uhmw-wheels', uhmw: 'ss-die-pressed-nylon-uhmw-wheels',
+  },
+  'zinc-dp': { pu: 'zinc-plated-pu-wheels', pp: 'zinc-plated-white-pp-wheels', br: 'zinc-plated-blue-rubber-wheels' },
+};
+const CATEGORY_SLUGS = [
+  ...new Set(Object.values(CATEGORY_RULES).flatMap((r) => Object.values(r))), 'high-temperature-casters', 'powder-coated-casters',
+];
+function categoryFor(bracket, material) {
+  if (material === 'phenolic') return 'high-temperature-casters';
+  if (bracket === 'pc-fab' || bracket === 'pc-dp') return 'powder-coated-casters';
+  return CATEGORY_RULES[bracket]?.[material] ?? null;
+}
+
+// ---------------------------------------------------------------------------
 // Map rows
 // ---------------------------------------------------------------------------
 const errors = [];
@@ -276,7 +329,9 @@ const seenId = new Set();
 rawRows.forEach((r, i) => {
   const rowNo = i + 2; // header is row 1
   const get = (f) => r[colMap[f]];
-  const modelNo = text(get('modelNo'));
+  const originalRaw = get('originalModelNo');
+  const modelNo = normalizeModelNo(get('modelNo'), originalRaw);
+  if (modelNo && modelNo !== text(get('modelNo'))) warnings.push(`Row ${rowNo}: Model No "${text(get('modelNo'))}" normalized to "${modelNo}"`);
   if (!modelNo) {
     // Fully blank rows are fine to skip; partially filled rows are an error.
     if (Object.values(r).some((v) => str(v) !== '')) errors.push(`Row ${rowNo}: missing Model No (Updated)`);
@@ -307,6 +362,9 @@ rawRows.forEach((r, i) => {
     warnings.push(`Row ${rowNo} (${modelNo}): no series rule for ${bracketCategory} + ${wheelMaterial}; using "${seriesKey}". Add it to productImages.ts if it should have a photo.`);
   }
 
+  const categorySlug = categoryFor(bKey, mKey);
+  if (mKey && !categorySlug) errors.push(`Row ${rowNo} (${modelNo}): ${bracketCategory} + ${wheelMaterial} fits no product category — add it to CATEGORY_RULES`);
+
   let id = slugify(modelNo);
   if (seenId.has(id)) {
     let n = 2;
@@ -327,11 +385,8 @@ rawRows.forEach((r, i) => {
   skus.push({
     id,
     modelNo,
-    originalModelNo: text(get('originalModelNo')) || modelNo,
-    // "PU Moved?" column if present; otherwise: Model No starts with PU/ and differs from the original ref.
-    isPuPrefixed: colMap.puMoved
-      ? /^y(es)?$/i.test(str(get('puMoved')))
-      : /^PU\//i.test(modelNo) && text(get('originalModelNo')) !== '' && text(get('originalModelNo')) !== modelNo,
+    originalModelNo: isFormula(originalRaw) ? modelNo : text(originalRaw) || modelNo,
+    categorySlug,
     seriesKey,
     bracketCategory,
     bracketKey: bKey,
@@ -368,6 +423,7 @@ for (const s of skus) {
   if (!g) {
     g = {
       key: s.seriesKey,
+      categorySlug: s.categorySlug,
       label: SERIES_LABELS[s.seriesKey] ?? `${s.bracketCategory} ${s.wheelMaterial}`,
       bracketCategory: s.bracketCategory,
       materialKey: s.materialKey,
@@ -395,7 +451,7 @@ const series = [...seriesMap.values()].map((g) => ({ ...g, diameters: g.diameter
 // Write outputs
 // ---------------------------------------------------------------------------
 const catalog = {
-  meta: { source: basename(inputPath), isSample, skuCount: skus.length },
+  meta: { source: basename(inputPath), skuCount: skus.length },
   materials: MATERIALS,
   series,
   skus,
@@ -415,6 +471,7 @@ export type MountingType = 'Plate' | 'Pin' | 'Stud';
 export type BracketCategory = ${union(uniq((s) => s.bracketCategory))};
 export type DutyRating = ${union(uniq((s) => s.dutyRating))};
 export type WheelMaterial = ${union(uniq((s) => s.wheelMaterial))};
+export type CategorySlug = ${union(CATEGORY_SLUGS)};
 export type SeriesKey = ${union(series.map((s) => s.key).sort())};
 
 export interface MaterialSpec {
@@ -433,7 +490,7 @@ export interface Sku {
   id: string;
   modelNo: string;
   originalModelNo: string;
-  isPuPrefixed: boolean;
+  categorySlug: CategorySlug;
   seriesKey: SeriesKey;
   bracketCategory: BracketCategory;
   bracketKey: string;
@@ -457,6 +514,7 @@ export interface Sku {
 
 export interface SeriesSummary {
   key: SeriesKey;
+  categorySlug: CategorySlug;
   label: string;
   bracketCategory: BracketCategory;
   materialKey: MaterialKey;
@@ -470,7 +528,7 @@ export interface SeriesSummary {
 }
 
 export interface Catalog {
-  meta: { source: string; isSample: boolean; skuCount: number };
+  meta: { source: string; skuCount: number };
   materials: Record<MaterialKey, MaterialSpec>;
   series: SeriesSummary[];
   skus: Sku[];
@@ -486,9 +544,9 @@ if (warnings.length) {
   for (const w of warnings.slice(0, 40)) console.warn(`  - ${w}`);
   if (warnings.length > 40) console.warn(`  … and ${warnings.length - 40} more`);
 }
-console.log(`\n✔ ${skus.length} SKUs in ${series.length} series from ${basename(inputPath)}${isSample ? '  [SAMPLE DATA]' : ''}`);
-for (const s of series) console.log(`  ${s.key.padEnd(26)} ${String(s.skuCount).padStart(4)} SKUs`);
+console.log(`\n✔ ${skus.length} SKUs in ${series.length} series from ${basename(inputPath)}\n`);
+for (const slug of CATEGORY_SLUGS) console.log(`  ${slug.padEnd(40)} ${String(skus.filter((s) => s.categorySlug === slug).length).padStart(4)} SKUs`);
 console.log('\n  → src/data/catalog.json\n  → src/types/catalog.ts\n');
-if (!isSample && skus.length !== 424) {
-  console.warn(`⚠ Expected 424 SKUs, got ${skus.length}. Check the spreadsheet for blank or merged rows.`);
+if (skus.length !== EXPECTED_SKUS) {
+  console.warn(`⚠ Expected ${EXPECTED_SKUS} SKUs, got ${skus.length}. If the range changed, update EXPECTED_SKUS.`);
 }

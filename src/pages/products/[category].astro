@@ -1,0 +1,86 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import PageBanner from '@/components/PageBanner.astro';
+import ProductVisual from '@/components/ProductVisual.astro';
+import SkuTable from '@/components/react/SkuTable';
+import AddToQuote from '@/components/react/AddToQuote';
+import { siteConfig } from '@/config/siteConfig';
+import { categoryImages, showcaseImages } from '@/config/productImages';
+import { categories, categoryHref, type Category } from '@/data/categories';
+import { categoryStats, formatKg, materials, skusInCategory, specialtyProducts, tempRange, toRow } from '@/data/catalog';
+
+export function getStaticPaths() {
+  return categories.map((c) => ({ params: { category: c.slug }, props: { c } }));
+}
+interface Props { c: Category }
+const { c } = Astro.props;
+const st = categoryStats(c.slug);
+const mats = c.materials.map((k) => materials[k]);
+const perMaterial = (f: (m: (typeof mats)[number]) => string) => mats.map((m) => (mats.length > 1 ? `${m.short}: ${f(m)}` : f(m)));
+const madeToOrder = specialtyProducts.filter((p) => c.madeToOrder?.includes(p.key));
+const sizes = st.minDia === st.maxDia ? `${st.minDia} mm` : `${st.minDia} to ${st.maxDia} mm`;
+const range = `${sizes} wheel diameter, up to ${formatKg(st.maxLoadKg)} kg per caster`;
+---
+<Layout title={c.title} description={`${c.title}: ${st.skuCount} models, ${range}. ${c.range}. Full dimensions and load ratings.`}>
+  <PageBanner title={c.title} crumbs={[['Products', '/products']]} />
+
+  <section class="bg-soft py-10">
+    <div class="container-x">
+      <div class="card grid overflow-hidden lg:grid-cols-[5fr_7fr]">
+        <ProductVisual src={categoryImages[c.slug]} art={c.art} alt={c.title} eager class="self-center" />
+        <div class="border-t border-line p-5 md:p-7 lg:border-t-0 lg:border-l">
+          <table class="spec-table">
+            <tbody>
+              <tr><th scope="row">Bracket Construction</th><td>{c.bracket}</td></tr>
+              <tr><th scope="row">Wheel Specifications</th><td>{c.wheel}</td></tr>
+              <tr><th scope="row">Hardness &amp; Temp Range</th><td>{perMaterial((m) => `${m.hardness}, ${tempRange(m)}`).map((l) => <span class="num block">{l}</span>)}</td></tr>
+              <tr><th scope="row">Size &amp; Load Range</th><td class="num">{range}</td></tr>
+              <tr><th scope="row">Available Configurations</th><td>{siteConfig.bracketVariants.join(' | ')}</td></tr>
+            </tbody>
+          </table>
+          <a href={`/contact?subject=bulk&category=${c.slug}`} class="btn btn-red mt-6">Request Bulk Quote</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section bg-white">
+    <div class="container-x">
+      <h2 class="heading mb-8">Specifications</h2>
+      <SkuTable client:load rows={skusInCategory(c.slug).map(toRow)} />
+    </div>
+  </section>
+
+  {madeToOrder.length > 0 && (
+    <section class="section bg-soft">
+      <div class="container-x">
+        <h2 class="heading mb-8">Made to Order</h2>
+        <div class="grid gap-6">
+          {madeToOrder.map((p) => (
+            <article class="card grid overflow-hidden lg:grid-cols-[4fr_5fr_4fr]">
+              <ProductVisual src={showcaseImages[p.key]} art={p.art} alt={p.title} class="self-center" />
+              <div class="border-t border-line p-5 lg:border-t-0 lg:border-l">
+                <h3 class="text-lg text-navy">{p.title}</h3>
+                <p class="mt-1 mb-4 text-ink-2">{p.summary}</p>
+                <table class="spec-table"><tbody>{p.specs.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody></table>
+              </div>
+              <div class="border-t border-line p-5 lg:border-t-0 lg:border-l">
+                <p class="mb-4 text-[14px] text-ink-2"><strong class="text-ink">Used in:</strong> {p.applications}</p>
+                <AddToQuote client:visible skuId={null} modelNo={p.quoteCode} description={p.title} withVariant={false} />
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <nav class="border-t border-line bg-white py-10" aria-labelledby="other-categories">
+    <div class="container-x">
+      <h2 id="other-categories" class="mb-4 text-lg text-navy">Other Product Categories</h2>
+      <ul class="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+        {categories.filter((o) => o.slug !== c.slug).map((o) => <li><a href={categoryHref(o.slug)} class="block border-b border-line py-2.5 text-[14px] hover:text-red">{o.title}</a></li>)}
+      </ul>
+    </div>
+  </nav>
+</Layout>

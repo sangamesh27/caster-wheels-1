@@ -1,0 +1,17 @@
+---
+/** Bordered frame for the ISO 9001:2015 certificate scan (isoCertificateImage in productImages.ts). */
+import { Award } from 'lucide-react';
+import { isoCertificateImage } from '@/config/productImages';
+import { siteConfig } from '@/config/siteConfig';
+---
+<div class="card p-3">
+  {isoCertificateImage ? (
+    <img src={isoCertificateImage} alt={`ISO 9001:2015 certificate of ${siteConfig.brandName}`} width="1200" height="900" loading="lazy" class="block h-auto w-full" />
+  ) : (
+    <div class="flex aspect-[4/3] flex-col items-center justify-center border border-line bg-soft px-6 text-center">
+      <Award size={56} strokeWidth={1.25} className="text-red" aria-hidden />
+      <p class="mt-4 font-head text-xl font-bold text-navy">ISO 9001:2015</p>
+      <p class="mt-1 text-ink-2">Certificate copy available on request</p>
+    </div>
+  )}
+</div>

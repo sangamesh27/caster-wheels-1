@@ -1,76 +1,59 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Check, MessageCircle } from 'lucide-react';
 import { whatsappLink, type BracketVariant } from '@/config/siteConfig';
 import { $drawerOpen, addToQuote } from '@/lib/quote';
-import { QtyInput, VARIANTS } from './controls';
+import { QtyInput, VariantPicker } from './controls';
 
 interface Props {
   skuId: string | null;
   modelNo: string;
   description: string;
-  /** Specialty items have no bracket configuration. */
+  /** Made-to-order items have no bracket configuration. */
   withVariant?: boolean;
+  onAdded?: () => void;
 }
 
-/** Bracket configuration + quantity + add, for SKU detail pages and specialty products. */
-export default function AddToQuote({ skuId, modelNo, description, withVariant = true }: Props) {
+/** Bracket configuration + quantity + add. Used on SKU pages, made-to-order cards and the spec table popup. */
+export default function AddToQuote({ skuId, modelNo, description, withVariant = true, onAdded }: Props) {
+  const id = useId();
   const [variant, setVariant] = useState<BracketVariant>('Swivel');
   const [qty, setQty] = useState(10);
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (!done) return;
-    const t = setTimeout(() => setDone(false), 2500);
+    const t = setTimeout(() => setDone(false), 3000);
     return () => clearTimeout(t);
   }, [done]);
 
-  const waText = `Hello, I'd like a quote for:\n${modelNo}${withVariant ? ` | ${variant}` : ''} | Qty ${qty}\n\nPlease share price and lead time.`;
+  const waText = `Hello, I'd like a quote for:\n${modelNo}${withVariant ? ` | ${variant}` : ` (${description})`} | Qty ${qty || 1}\n\nPlease share price and lead time.`;
 
   return (
-    <div className="space-y-4">
-      {withVariant && (
-        <fieldset>
-          <legend className="label">Bracket configuration</legend>
-          <div className="grid grid-cols-3 border border-line-strong">
-            {VARIANTS.map((v, i) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={variant === v}
-                onClick={() => setVariant(v)}
-                className={`min-h-11 px-2 py-2 text-[13px] leading-tight ${i ? 'border-l border-line-strong' : ''} ${
-                  variant === v ? 'bg-inverse font-medium text-fg-inverse' : 'bg-surface text-fg-2 hover:text-fg'
-                }`}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      )}
-      <div className="flex items-end gap-2">
-        <div>
-          <label className="label" htmlFor={`qty-${modelNo}`}>Quantity (pcs)</label>
-          <QtyInput id={`qty-${modelNo}`} value={qty} onChange={setQty} size="md" label="Quantity" />
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        addToQuote({ skuId, modelNo, description, variant: withVariant ? variant : null, qty: qty || 1 });
+        setDone(true);
+        onAdded?.();
+      }}
+    >
+      {withVariant && <VariantPicker value={variant} onChange={setVariant} name={`variant-${id}`} />}
+      <div className="flex items-end gap-3">
+        <div className="w-28">
+          <label className="label" htmlFor={`qty-${id}`}>Quantity (pcs)</label>
+          <QtyInput id={`qty-${id}`} value={qty} onChange={setQty} />
         </div>
-        <button
-          type="button"
-          className={`btn flex-1 ${done ? 'btn-secondary text-ok' : 'btn-primary'}`}
-          onClick={() => {
-            addToQuote({ skuId, modelNo, description, variant: withVariant ? variant : null, qty: Number.isFinite(qty) ? qty : 1 });
-            setDone(true);
-          }}
-        >
-          {done ? <><Check size={16} aria-hidden /> Added to quote</> : 'Add to Quote'}
+        <button type="submit" className="btn btn-red flex-1">
+          {done ? <><Check size={16} aria-hidden /> Added</> : 'Add to Quote List'}
         </button>
       </div>
-      {done && (
-        <button type="button" className="text-sm text-link underline underline-offset-2" onClick={() => $drawerOpen.set(true)}>
-          View quote cart
-        </button>
+      <p className="sr-only" role="status">{done ? `${modelNo} added to quote list` : ''}</p>
+      {done && !onAdded && (
+        <button type="button" className="link text-sm" onClick={() => $drawerOpen.set(true)}>View quote list</button>
       )}
-      <a href={whatsappLink(waText)} target="_blank" rel="noopener" className="btn btn-secondary w-full">
-        <MessageCircle size={16} aria-hidden /> WhatsApp inquiry for this SKU
+      <a href={whatsappLink(waText)} target="_blank" rel="noopener" className="btn btn-outline w-full">
+        <MessageCircle size={16} aria-hidden /> WhatsApp Inquiry
       </a>
-    </div>
+    </form>
   );
 }

@@ -7,6 +7,7 @@ export type MountingType = 'Plate' | 'Pin' | 'Stud';
 export type BracketCategory = "Powder Coated Die Pressed" | "Powder Coated Fabricated" | "SS304 Die Pressed" | "SS304 Fabricated" | "Zinc Plated Die Pressed";
 export type DutyRating = "Heavy Duty" | "Heavy Plate" | "Medium Duty" | "Standard" | "Standard / Heavy Plate" | "Twin Duty (Extra Heavy)";
 export type WheelMaterial = "Blue Antistatic PU (APU)" | "Blue Rubber (BR)" | "Nylon" | "PVC" | "Phenolic (PN)" | "Polypropylene (PP)" | "Polyurethane (PU)" | "UHMW";
+export type CategorySlug = "ss-fabricated-pu-wheels" | "ss-fabricated-uhmw-wheels" | "ss-fabricated-blue-antistatic-wheels" | "ss-die-pressed-pu-wheels" | "ss-die-pressed-pp-wheels" | "ss-die-pressed-blue-antistatic-wheels" | "ss-die-pressed-nylon-uhmw-wheels" | "zinc-plated-pu-wheels" | "zinc-plated-white-pp-wheels" | "zinc-plated-blue-rubber-wheels" | "high-temperature-casters" | "powder-coated-casters";
 export type SeriesKey = "phenolic" | "powder-coated-pu" | "powder-coated-pvc" | "ss304-apu" | "ss304-die-pressed-apu" | "ss304-die-pressed-nylon" | "ss304-die-pressed-pp" | "ss304-die-pressed-pu" | "ss304-die-pressed-uhmw" | "ss304-fab-pu-pin" | "ss304-fab-pu-plate" | "ss304-fab-pu-stud" | "ss304-hd-pu" | "ss304-twin-apu" | "ss304-twin-pu" | "ss304-twin-uhmw" | "ss304-uhmw" | "zinc-die-pressed-br" | "zinc-die-pressed-pp" | "zinc-die-pressed-pu";
 
 export interface MaterialSpec {
@@ -25,7 +26,7 @@ export interface Sku {
   id: string;
   modelNo: string;
   originalModelNo: string;
-  isPuPrefixed: boolean;
+  categorySlug: CategorySlug;
   seriesKey: SeriesKey;
   bracketCategory: BracketCategory;
   bracketKey: string;
@@ -49,6 +50,7 @@ export interface Sku {
 
 export interface SeriesSummary {
   key: SeriesKey;
+  categorySlug: CategorySlug;
   label: string;
   bracketCategory: BracketCategory;
   materialKey: MaterialKey;
@@ -62,7 +64,7 @@ export interface SeriesSummary {
 }
 
 export interface Catalog {
-  meta: { source: string; isSample: boolean; skuCount: number };
+  meta: { source: string; skuCount: number };
   materials: Record<MaterialKey, MaterialSpec>;
   series: SeriesSummary[];
   skus: Sku[];

@@ -1,0 +1,102 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import PageBanner from '@/components/PageBanner.astro';
+import ProductVisual from '@/components/ProductVisual.astro';
+import AddToQuote from '@/components/react/AddToQuote';
+import { siteConfig } from '@/config/siteConfig';
+import { skuImage } from '@/config/productImages';
+import { categoryHref, getCategory } from '@/data/categories';
+import { artForSku, formatKg, materials, relatedSkus, skuDescription, skus, tempRange } from '@/data/catalog';
+import type { Sku } from '@/types/catalog';
+
+export function getStaticPaths() {
+  return skus.map((sku) => ({ params: { slug: sku.id }, props: { sku } }));
+}
+interface Props { sku: Sku }
+const { sku } = Astro.props;
+const m = materials[sku.materialKey];
+const category = getCategory(sku.categorySlug)!;
+const related = relatedSkus(sku);
+const kg = (n: number | null) => (n != null ? `${formatKg(n)} kg` : '');
+const mountLabel = { Plate: 'Plate Size (mm)', Pin: 'Pin Size', Stud: 'Stud Size' }[sku.mountingType];
+const has = (rows: [string, string][]) => rows.filter(([, v]) => v);
+
+const dimensions = has([
+  ['Wheel Diameter', `${sku.diameterMm} mm`],
+  ['Wheel Width', `${sku.widthMm} mm`],
+  [mountLabel, sku.mountSize],
+  [sku.mountingType === 'Plate' ? 'Bolt Spacing (mm)' : `${sku.mountingType} Height`, sku.boltSpacingOrHeight],
+  ['Hole Size', sku.holeSizeMm && `${sku.holeSizeMm} mm`],
+  ['Total Height', sku.totalHeightMm ? `${sku.totalHeightMm} mm` : ''],
+  ['Dynamic Load', kg(sku.dynamicLoadKg)],
+  ['Static Load Capacity', kg(sku.staticLoadKg)],
+]);
+const construction = has([
+  ['Bracket', sku.bracketCategory],
+  ['Duty Rating', sku.dutyRating],
+  ['Mounting Type', `${sku.mountingType} Type`],
+  ['Wheel Material', sku.wheelMaterial],
+  ['Wheel Hardness', m.hardness],
+  ['Temperature Range', tempRange(m)],
+  ['Wheel Bearing', sku.wheelBearing],
+  ['Configurations', siteConfig.bracketVariants.join(' | ')],
+]);
+const loads = [kg(sku.dynamicLoadKg) && `${kg(sku.dynamicLoadKg)} dynamic`, kg(sku.staticLoadKg) && `${kg(sku.staticLoadKg)} static`].filter(Boolean).join(', ');
+const description = `${sku.modelNo}: ${sku.bracketCategory} ${sku.mountingType.toLowerCase()} type caster with ${m.label} wheel, ${sku.diameterMm} × ${sku.widthMm} mm. Load capacity ${loads}.`;
+const schema = {
+  '@context': 'https://schema.org', '@type': 'Product', name: `${sku.modelNo} ${sku.bracketCategory} Caster`, sku: sku.modelNo, mpn: sku.modelNo, description,
+  brand: { '@type': 'Brand', name: siteConfig.brandName }, category: category.title,
+  additionalProperty: [...dimensions, ...construction].map(([name, value]) => ({ '@type': 'PropertyValue', name, value })),
+};
+---
+<Layout title={`${sku.modelNo} ${sku.diameterMm} mm ${m.short} ${sku.mountingType} Type Caster`} description={description} schema={schema}>
+  <PageBanner title={sku.modelNo} crumbs={[['Products', '/products'], [category.title, categoryHref(category.slug)]]} />
+
+  <section class="bg-soft py-10">
+    <div class="container-x">
+      <div class="card grid overflow-hidden lg:grid-cols-[6fr_5fr]">
+        <ProductVisual src={skuImage(sku)} art={artForSku(sku)} alt={`${sku.modelNo} caster`} eager class="self-center" />
+        <div class="border-t border-line p-5 md:p-7 lg:border-t-0 lg:border-l">
+          <p class="font-head text-lg font-bold text-navy">{category.title}</p>
+          <p class="mt-1 text-ink-2">{sku.dutyRating}, {sku.mountingType.toLowerCase()} type, {sku.diameterMm} × {sku.widthMm} mm wheel</p>
+          <dl class="num my-6 grid grid-cols-3 divide-x divide-line rounded border border-line text-center">
+            {[['Dynamic Load', kg(sku.dynamicLoadKg) || '—'], ['Static Load', kg(sku.staticLoadKg) || '—'], ['Total Height', sku.totalHeightMm ? `${sku.totalHeightMm} mm` : '—']].map(([k, v]) => (
+              <div class="px-2 py-3"><dt class="text-[13px] text-ink-2">{k}</dt><dd class="text-[17px] font-bold text-navy">{v}</dd></div>
+            ))}
+          </dl>
+          <AddToQuote client:load skuId={sku.id} modelNo={sku.modelNo} description={skuDescription(sku)} />
+          {sku.originalModelNo !== sku.modelNo && <p class="mt-5 text-[13px] text-ink-2">Previous model reference: {sku.originalModelNo}</p>}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section bg-white">
+    <div class="container-x grid gap-10 lg:grid-cols-2">
+      <div><h2 class="mb-4 text-xl text-navy">Dimensions &amp; Load</h2><table class="spec-table num"><tbody>{dimensions.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody></table></div>
+      <div><h2 class="mb-4 text-xl text-navy">Construction</h2><table class="spec-table num"><tbody>{construction.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody></table></div>
+    </div>
+  </section>
+
+  {related.length > 0 && (
+    <section class="section bg-soft">
+      <div class="container-x">
+        <h2 class="heading mb-8">Other Sizes in This Series</h2>
+        <div class="overflow-x-auto rounded border border-line bg-white">
+          <table class="data-table min-w-[720px]">
+            <thead><tr><th scope="col" class="col-first">Model No</th><th scope="col">Dia (mm)</th><th scope="col">Width (mm)</th><th scope="col">{mountLabel}</th><th scope="col">Total Height</th><th scope="col">Dynamic (KG)</th><th scope="col">Static (KG)</th></tr></thead>
+            <tbody>
+              {related.map((r) => (
+                <tr>
+                  <td class="col-first"><a href={`/products/sku/${r.id}`} class="font-semibold text-navy underline decoration-line-2 underline-offset-3 hover:text-red">{r.modelNo}</a></td>
+                  <td>{r.diameterMm}</td><td>{r.widthMm}</td><td>{r.mountSize || '—'}</td><td>{r.totalHeightMm || '—'}</td><td>{formatKg(r.dynamicLoadKg)}</td><td class="font-semibold">{formatKg(r.staticLoadKg)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-5"><a href={categoryHref(category.slug)} class="link">View all {category.title} models</a></p>
+      </div>
+    </section>
+  )}
+</Layout>

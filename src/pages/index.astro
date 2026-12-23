@@ -1,178 +1,197 @@
 ---
+import {
+  Car, ChefHat, ChevronLeft, ChevronRight, Download, Factory, FlaskConical, Forklift, Hospital, MessageCircle, Microscope, Milk, Pill, Plane, Rocket, Shirt,
+  SolarPanel, Spool, UtensilsCrossed, Warehouse,
+} from 'lucide-react';
 import Layout from '@/layouts/Layout.astro';
 import ProductVisual from '@/components/ProductVisual.astro';
-import SectionHeader from '@/components/SectionHeader.astro';
-import SeriesCard from '@/components/SeriesCard.astro';
-import MaterialMatrix from '@/components/MaterialMatrix.astro';
+import CategoryCard from '@/components/CategoryCard.astro';
+import CertificateFrame from '@/components/CertificateFrame.astro';
 import { siteConfig, whatsappLink } from '@/config/siteConfig';
-import { catalogStats as cs, formatKg, groupStats, materials, schematicForSku, seriesGroups, skus, specialtyProducts } from '@/data/catalog';
-import { industries, construction } from '@/data/content';
+import { categoryImages, heroImages, showcaseImages } from '@/config/productImages';
+import { categoryHref, getCategory } from '@/data/categories';
+import type { CategorySlug } from '@/types/catalog';
+import type { CasterArt } from '@/lib/casterArt';
 
-const groups = seriesGroups.filter((g) => groupStats(g).skuCount > 0);
+const slides: { title: string; text: string; cta: string; href: string; catalogue?: boolean; art: CasterArt }[] = [
+  {
+    title: 'Stainless Steel (AISI\u00a0304) Fabricated Industrial Casters',
+    text: 'Medium, Heavy & Twin Wheel Series, up to 1,950 kg capacity.',
+    cta: 'Explore SS304 Casters', href: '/products/ss-fabricated-pu-wheels',
+    art: { mounting: 'Plate', finish: 'steel', tread: 'red', twin: true, diameterMm: 300 },
+  },
+  {
+    title: 'ISO 9001:2015 Certified Manufacturing Excellence',
+    text: 'Precision Die-Pressed, Antistatic PU & UHMW Casters for Pharma, Food & Cleanrooms.',
+    cta: 'Download Catalogue', href: '/contact?subject=catalogue', catalogue: true,
+    art: { mounting: 'Stud', finish: 'steel', tread: 'blue', pressed: true, diameterMm: 200 },
+  },
+  {
+    title: 'Complete Range of 424+ Industrial Caster Models',
+    text: 'Plate, Pin & Stud Mountings in Swivel, Total Lock & Fixed Configurations.',
+    cta: 'View All Products', href: '/products',
+    art: { mounting: 'Pin', finish: 'steel', tread: 'ivory', diameterMm: 250 },
+  },
+];
 
-// Featured hero SKU: the highest static-rated twin wheel caster, else the highest overall.
-const byStatic = [...skus].sort((a, b) => (b.staticLoadKg ?? 0) - (a.staticLoadKg ?? 0));
-const featured = byStatic.find((s) => s.isTwin && s.materialKey === 'pu') ?? byStatic[0];
-const fm = featured ? materials[featured.materialKey] : null;
+const fromCategory = (slug: CategorySlug) => {
+  const c = getCategory(slug)!;
+  return { title: c.title, href: categoryHref(slug), src: categoryImages[slug], art: c.art };
+};
+const products = [
+  fromCategory('ss-fabricated-pu-wheels'),
+  fromCategory('ss-fabricated-blue-antistatic-wheels'),
+  { title: 'SS Die Pressed Caster On Phenolic Wheels', href: categoryHref('high-temperature-casters'), src: showcaseImages['ss-die-pressed-phenolic'], art: { mounting: 'Plate', finish: 'steel', tread: 'charcoal', pressed: true } as CasterArt },
+  fromCategory('ss-fabricated-uhmw-wheels'),
+  fromCategory('ss-die-pressed-pu-wheels'),
+  fromCategory('zinc-plated-pu-wheels'),
+];
+const latest = [
+  { ...fromCategory('zinc-plated-white-pp-wheels'), text: 'Plate type, 50 to 125 mm, up to 130 kg static load' },
+  { title: 'SS Fabricated Caster On Phenolic Wheels', href: categoryHref('high-temperature-casters'), src: showcaseImages['ss-fabricated-phenolic'], art: { mounting: 'Plate', finish: 'steel', tread: 'charcoal' } as CasterArt, text: 'Plate type, 100 and 150 mm, up to 270 kg static load' },
+  { title: 'SS304 Twin Wheel Heavy Duty Casters', href: categoryHref('ss-fabricated-uhmw-wheels'), src: showcaseImages['ss304-twin-wheel'], art: { mounting: 'Plate', finish: 'steel', tread: 'ivory', twin: true, diameterMm: 300 } as CasterArt, text: 'Plate, pin and stud, 50 to 300 mm, up to 1,950 kg static load' },
+];
+
+const industries = [
+  [Plane, 'Airport Industry'], [Pill, 'Pharmaceutical Industry'], [UtensilsCrossed, 'Food Industry'], [Forklift, 'Material Handling Industry'],
+  [Car, 'Automotive Industry'], [Shirt, 'Textile Industry'], [FlaskConical, 'Chemical Industry'], [Warehouse, 'Warehouse'],
+  [Hospital, 'Hospital Equipment Industry'], [Rocket, 'Automobile / Aerospace Industry'], [Factory, 'Paper & Pulp / Chemical / Sugar / Oil & Gas'], [Milk, 'Dairy Industry'],
+  [Spool, 'Textile Machinery Industry'], [SolarPanel, 'Transformer / Solar / Nuclear Industry'], [ChefHat, 'Kitchen & Food Processing Industry'], [Microscope, 'Cleanroom & Lab Equipment'],
+] as const;
 
 const schema = {
-  '@context': 'https://schema.org',
-  '@type': 'Organization',
-  name: siteConfig.brandName,
-  description: siteConfig.description,
-  url: Astro.site?.href,
-  email: siteConfig.contact.email,
-  telephone: siteConfig.contact.phone,
-  address: { '@type': 'PostalAddress', streetAddress: siteConfig.contact.address, addressCountry: 'IN' },
+  '@context': 'https://schema.org', '@type': 'Organization', name: siteConfig.brandName, url: Astro.site?.href, description: siteConfig.description,
+  email: siteConfig.contact.email, telephone: siteConfig.contact.phones[0],
 };
+const arrow = 'absolute top-1/2 z-10 hidden h-12 w-10 -translate-y-1/2 place-items-center rounded bg-navy-2 text-white hover:bg-red md:grid';
 ---
-<Layout title={siteConfig.brandName} schema={schema}>
-  <!-- Hero -->
-  <section class="border-b border-line bg-surface">
-    <div class="container-x grid gap-10 py-12 lg:grid-cols-12 lg:gap-12 lg:py-16">
-      <div class="flex flex-col justify-center lg:col-span-6 xl:col-span-7">
-        <p class="eyebrow">{siteConfig.certifications.join(' · ')}</p>
-        <h1 class="mt-4 text-[34px] sm:text-[44px] xl:text-[54px]">
-          Industrial casters in AISI&nbsp;304 stainless, die-pressed, zinc and powder coated steel.
-        </h1>
-        <p class="mt-5 max-w-2xl text-[17px] text-fg-2">
-          <span class="num">{cs.skuCount}</span> catalogued SKUs from Ø<span class="num">{cs.minDia}</span> to Ø<span class="num">{cs.maxDia}</span> mm,
-          rated <span class="num">{formatKg(cs.minLoadKg)}</span> kg to <span class="num">{formatKg(cs.maxLoadKg)}</span> kg per caster.
-          PU, UHMW, antistatic, nylon and phenolic wheels in plate, pin and stud mount, each built as Swivel, Swivel with Total Lock or Fixed.
-        </p>
-        <div class="mt-8 flex flex-wrap gap-3">
-          <a href="/products" class="btn btn-primary h-12 px-6 text-[15px]">Browse {cs.skuCount}-SKU Spec Finder</a>
-          <a href="/quote" class="btn btn-secondary h-12 px-6 text-[15px]">Request Bulk Quote</a>
-        </div>
-        <dl class="mt-10 grid max-w-2xl grid-cols-2 border-l border-t border-line sm:grid-cols-4">
-          {[
-            ['SKUs', String(cs.skuCount)],
-            ['Series', String(cs.seriesCount)],
-            ['Diameters', `${cs.minDia}–${cs.maxDia} mm`],
-            ['Max load', `${formatKg(cs.maxLoadKg)} kg`],
-          ].map(([k, v]) => (
-            <div class="border-b border-r border-line px-4 py-3">
-              <dt class="eyebrow">{k}</dt>
-              <dd class="num mt-1 font-mono text-[18px] font-medium">{v}</dd>
+<Layout title={`${siteConfig.brandName} | Stainless Steel & Industrial Caster Wheel Manufacturer`} schema={schema}>
+  <!-- 1. Hero slider -->
+  <section class="on-dark relative overflow-hidden border-t border-navy-2 bg-navy" aria-roledescription="carousel" aria-label="Featured products" data-carousel>
+    <div class="grid">
+      {slides.map((s, i) => {
+        const Heading = i === 0 ? 'h1' : 'h2';
+        return (
+          <div data-slide role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`} inert={i > 0}
+            class:list={['col-start-1 row-start-1 transition-opacity duration-500', i > 0 && 'opacity-0']}>
+            <div class="container-x grid h-full items-center gap-8 pt-9 pb-16 md:min-h-[490px] md:grid-cols-[1.1fr_1fr] md:gap-12 md:px-20 xl:px-6">
+              <div class="text-white">
+                <Heading class="text-[28px] leading-tight md:text-[34px] lg:text-[42px]">{s.title}</Heading>
+                <p class="mt-4 max-w-xl text-[16px] text-slate-300 md:text-[18px]">{s.text}</p>
+                <a href={s.href} class="btn btn-red mt-7" {...(s.catalogue ? { 'data-open-catalogue': '', 'aria-haspopup': 'dialog' } : {})}>{s.cta}</a>
+              </div>
+              <div class="mx-auto w-full max-w-[500px] rounded-md border-b-4 border-red bg-white p-2">
+                <ProductVisual src={heroImages[i]} art={s.art} alt={s.title} eager={i === 0} />
+              </div>
             </div>
-          ))}
-        </dl>
-      </div>
-
-      <div class="lg:col-span-6 xl:col-span-5">
-        <div class="border border-line-strong bg-surface">
-          <div class="flex items-center justify-between border-b border-line bg-inverse px-4 py-2 text-fg-inverse">
-            <span class="font-mono text-[11px] uppercase tracking-wider">Featured · Twin wheel heavy duty</span>
-            <span class="font-mono text-[11px] opacity-70">Swivel / Lock / Fixed</span>
           </div>
-          {featured && (
-            <ProductVisual hero spec={schematicForSku(featured, true)} alt={`${featured.modelNo} twin wheel caster`} eager />
-          )}
-          <table class="spec-table border-t border-line">
-            <tbody>
-              <tr><th scope="row">Bracket grade</th><td>AISI 304 stainless steel</td></tr>
-              <tr><th scope="row">Diameter range</th><td class="font-mono">{cs.minDia}–{cs.maxDia} mm</td></tr>
-              <tr><th scope="row">Max static load</th><td class="font-mono">up to {formatKg(cs.maxLoadKg)} kg / caster</td></tr>
-              {featured && fm && (
-                <tr><th scope="row">Shown</th><td><a href={`/products/${featured.id}`} class="sku text-link hover:underline">{featured.modelNo}</a> <span class="text-fg-3">· {fm.short} {fm.hardness}</span></td></tr>
-              )}
-              <tr><th scope="row">Bearings</th><td>2RS sealed ball · taper roller · Delrin bush</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+        );
+      })}
+    </div>
+    <button type="button" class:list={[arrow, 'left-4']} data-prev aria-label="Previous slide"><ChevronLeft size={24} aria-hidden /></button>
+    <button type="button" class:list={[arrow, 'right-4']} data-next aria-label="Next slide"><ChevronRight size={24} aria-hidden /></button>
+    <div class="absolute inset-x-0 bottom-3 z-10 flex justify-center">
+      {slides.map((_, i) => (
+        <button type="button" data-dot class="group grid h-9 w-9 place-items-center" aria-label={`Show slide ${i + 1}`} aria-current={i === 0 ? 'true' : undefined}>
+          <span class="h-2.5 w-2.5 rounded-full bg-slate-500 group-hover:bg-white group-aria-[current]:bg-red group-aria-[current]:ring-2 group-aria-[current]:ring-white"></span>
+        </button>
+      ))}
     </div>
   </section>
 
-  <div class="container-x">
-    <!-- 01 Series -->
-    <section class="pt-16" aria-labelledby="products">
-      <SectionHeader index="01" eyebrow="Product Series" title={`${groups.length} series families, one specification standard`} id="products"
-        lede="Every card opens the Spec Finder pre-filtered to that series, with full dimensions and load ratings per SKU." />
-      <div class="grid gap-px border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
-        {groups.map((g) => <SeriesCard group={g} />)}
-        <a href="/products#specialty" class="flex flex-col justify-between bg-elevated p-5 hover:bg-surface">
-          <div>
-            <p class="eyebrow">Specialty &amp; made to order</p>
-            <ul class="mt-4 space-y-3">
-              {specialtyProducts.map((p) => (
-                <li class="border-b border-line pb-3 last:border-0">
-                  <p class="text-[14px] font-medium">{p.title}</p>
-                  <p class="mt-0.5 text-[12px] text-fg-3">{p.specs.find(([k]) => k === 'Operating temp')?.[1] ?? p.specs[0][1]}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <span class="pt-4 text-[13px] font-medium text-link">Specialty range →</span>
-        </a>
+  <!-- 2. Welcome -->
+  <section class="section bg-white">
+    <div class="container-x grid items-center gap-10 lg:grid-cols-12">
+      <div class="lg:col-span-7">
+        <h2 class="heading uppercase">Welcome to {siteConfig.brandName}</h2>
+        <div class="mt-5 space-y-4 text-ink-2">
+          <p>{siteConfig.brandName} manufactures Stainless Steel Fabricated, Stainless Steel Die Pressed and Mild Steel casters for industrial trolleys, equipment and machinery. The range covers wheels from 50 mm to 300 mm in plate, pin and stud mountings.</p>
+          <p>We are an ISO 9001:2015 certified company, and our production follows that quality management system from raw material to dispatch.</p>
+          <p>We serve customers through two divisions:</p>
+        </div>
+        <dl class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div class="card border-l-4 border-l-red p-4"><dt class="font-semibold text-navy">Retailers &amp; Wholesalers</dt><dd class="mt-1 text-[14px] text-ink-2">Standard models for hardware dealers, traders and distributors.</dd></div>
+          <div class="card border-l-4 border-l-red p-4"><dt class="font-semibold text-navy">Industrial OEM Customers</dt><dd class="mt-1 text-[14px] text-ink-2">Casters matched to the load, floor and mounting of your equipment.</dd></div>
+        </dl>
+        <a href="/about" class="btn btn-red mt-7">Read More About Us</a>
       </div>
-    </section>
+      <div class="lg:col-span-5"><CertificateFrame /></div>
+    </div>
+  </section>
 
-    <!-- 02 Materials -->
-    <section class="pt-20" aria-labelledby="materials">
-      <SectionHeader index="02" eyebrow="Wheel Material Guide" title="Match the tread to the floor" id="materials"
-        lede="Wheel compound decides rolling effort, floor wear, noise and temperature limit. Pick the floor first, then the load." />
-      <MaterialMatrix />
-    </section>
+  <!-- 3. Our Products -->
+  <section class="section bg-soft">
+    <div class="container-x">
+      <h2 class="heading heading-center">Our Products</h2>
+      <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{products.map((p) => <CategoryCard {...p} />)}</div>
+      <div class="mt-10 text-center"><a href="/products" class="btn btn-outline">View All 12 Product Categories</a></div>
+    </div>
+  </section>
 
-    <!-- 03 Industries -->
-    <section class="pt-20" aria-labelledby="industries">
-      <SectionHeader index="03" eyebrow="Industries Served" title="Specified for the plant floor, not the catalogue page" id="industries" />
-      <div class="grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-        {industries.map((ind) => (
-          <a href={`/industries#${ind.slug}`} class="group flex flex-col bg-surface p-5 hover:bg-elevated">
-            <h3 class="text-[16px] group-hover:text-accent">{ind.name}</h3>
-            <p class="mt-2 text-[13px] text-fg-2">{ind.short}</p>
-            <p class="mt-4 border-t border-line pt-3 text-[12px] text-fg-3"><span class="font-medium text-fg-2">Typical spec:</span> {ind.recommend}</p>
-            <div class="mt-3 flex flex-wrap gap-1">
-              {ind.materials.map((k) => materials[k] && <span class="badge">{materials[k].short}</span>)}
-            </div>
-          </a>
+  <!-- 4. Our Latest Product -->
+  <section class="section bg-white">
+    <div class="container-x">
+      <h2 class="heading heading-center">Our Latest Product</h2>
+      <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{latest.map((p) => <CategoryCard {...p} cta="View Details" />)}</div>
+    </div>
+  </section>
+
+  <!-- 5. Castors By Industry -->
+  <section class="section bg-soft">
+    <div class="container-x">
+      <h2 class="heading heading-center">Castors By Industry</h2>
+      <ul class="mt-10 grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
+        {industries.map(([Icon, name]) => (
+          <li class="card flex flex-col items-center justify-center px-3 py-6 text-center">
+            <Icon size={36} strokeWidth={1.5} className="text-red" aria-hidden />
+            <span class="mt-3 text-[14px] leading-snug font-semibold text-navy md:text-[15px]">{name}</span>
+          </li>
         ))}
-      </div>
-    </section>
+      </ul>
+      <p class="mt-8 text-center"><a href="/industries" class="link">See recommended casters by industry</a></p>
+    </div>
+  </section>
 
-    <!-- 04 Quality -->
-    <section class="pt-20" aria-labelledby="quality">
-      <SectionHeader index="04" eyebrow="Manufacturing & Quality" title="How the casters are built" id="quality" />
-      <div class="grid gap-px border border-line bg-line lg:grid-cols-12">
-        <div class="flex flex-col justify-between bg-inverse p-6 text-fg-inverse lg:col-span-4">
-          <div>
-            <p class="font-mono text-[11px] uppercase tracking-wider opacity-70">Quality management</p>
-            <p class="mt-3 text-[28px] font-semibold leading-tight">ISO 9001:2015</p>
-            <p class="mt-3 text-[14px] opacity-80">
-              Certified quality management covering incoming material, in-process dimensional checks, load testing of sample lots and final inspection before dispatch.
-            </p>
-          </div>
-          <div class="mt-6 grid grid-cols-2 gap-px border border-current/20 bg-current/20 text-[12px]">
-            <div class="bg-inverse p-3"><p class="opacity-70">Origin</p><p class="font-medium">Make in India</p></div>
-            <div class="bg-inverse p-3"><p class="opacity-70">Material</p><p class="font-medium">AISI 304 / zinc / MS</p></div>
-          </div>
-        </div>
-        <div class="grid gap-px bg-line sm:grid-cols-2 lg:col-span-8">
-          {construction.map((c) => (
-            <div class="bg-surface p-5">
-              <h3 class="text-[16px]">{c.title}</h3>
-              <p class="mt-2 text-[13px] text-fg-2">{c.body}</p>
-              <div class="mt-3 flex flex-wrap gap-1">{c.specs.map((s) => <span class="badge">{s}</span>)}</div>
-            </div>
-          ))}
-        </div>
+  <!-- 6. Catalogue strip -->
+  <section class="on-dark border-b border-navy-2 bg-navy text-white">
+    <div class="container-x flex flex-col items-center justify-between gap-6 py-10 text-center lg:flex-row lg:text-left">
+      <h2 class="text-xl md:text-2xl">Need Full Technical Drawings &amp; 424-SKU Specifications?</h2>
+      <div class="flex shrink-0 flex-wrap justify-center gap-3">
+        <a href="/contact?subject=catalogue" data-open-catalogue aria-haspopup="dialog" class="btn btn-red"><Download size={18} aria-hidden /> Download Product Catalogue</a>
+        <a href={whatsappLink(`Hello ${siteConfig.brandName}, I have a caster inquiry.`)} target="_blank" rel="noopener" class="btn btn-light"><MessageCircle size={18} aria-hidden /> WhatsApp Inquiry</a>
       </div>
-      <p class="mt-3 text-right text-[13px]"><a href="/about" class="text-link hover:underline">Manufacturing capabilities and OEM supply →</a></p>
-    </section>
-
-    <!-- CTA -->
-    <section class="mt-20 grid gap-6 border border-line-strong bg-surface p-6 md:grid-cols-12 md:items-center md:p-8">
-      <div class="md:col-span-8">
-        <p class="eyebrow">Bulk &amp; OEM orders</p>
-        <h2 class="mt-2 text-[24px]">Send your BOM and get pricing, lead time and freight in one reply.</h2>
-        <p class="mt-2 text-fg-2">Build a multi-SKU list in the Spec Finder, or share your drawing with load, floor and mounting details.</p>
-      </div>
-      <div class="flex flex-wrap gap-3 md:col-span-4 md:justify-end">
-        <a href="/quote" class="btn btn-primary">Request Bulk Quote</a>
-        <a href={whatsappLink(`Hello ${siteConfig.brandName}, I'd like to send a caster requirement.`)} target="_blank" rel="noopener" class="btn btn-secondary">WhatsApp</a>
-      </div>
-    </section>
-  </div>
+    </div>
+  </section>
 </Layout>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-carousel]')!;
+  const slides = [...root.querySelectorAll<HTMLElement>('[data-slide]')];
+  const dots = [...root.querySelectorAll<HTMLElement>('[data-dot]')];
+  let current = 0;
+  const go = (n: number) => {
+    current = (n + slides.length) % slides.length;
+    slides.forEach((s, i) => { s.inert = i !== current; s.classList.toggle('opacity-0', i !== current); });
+    dots.forEach((d, i) => (i === current ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')));
+  };
+
+  // Advances on its own until the visitor uses the controls; pauses under the pointer or keyboard focus.
+  let paused = false;
+  const timer = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : window.setInterval(() => { if (!paused && !document.hidden) go(current + 1); }, 7000);
+  const pick = (n: number) => { clearInterval(timer); go(n); };
+  root.addEventListener('pointerenter', () => (paused = true));
+  root.addEventListener('pointerleave', () => (paused = false));
+  root.addEventListener('focusin', () => (paused = true));
+  root.addEventListener('focusout', () => (paused = false));
+
+  root.querySelector('[data-prev]')!.addEventListener('click', () => pick(current - 1));
+  root.querySelector('[data-next]')!.addEventListener('click', () => pick(current + 1));
+  dots.forEach((d, i) => d.addEventListener('click', () => pick(i)));
+  // Swipe on touch screens
+  let x0 = 0, y0 = 0;
+  root.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  root.addEventListener('touchend', (e) => {
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) pick(current + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+</script>

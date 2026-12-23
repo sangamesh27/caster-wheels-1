@@ -1,0 +1,14 @@
+---
+import ProductVisual from './ProductVisual.astro';
+import type { CasterArt } from '@/lib/casterArt';
+interface Props { title: string; href: string; src: string | null; art: CasterArt; text?: string; cta?: string }
+const { title, href, src, art, text, cta = 'Read More' } = Astro.props;
+---
+<article class="card group relative flex flex-col overflow-hidden transition duration-150 hover:-translate-y-0.5 hover:border-red hover:shadow-md">
+  <ProductVisual src={src} art={art} alt={title} class="border-b border-line" />
+  <div class="flex flex-1 flex-col items-center p-5 text-center">
+    <h3 class="text-[17px] text-navy group-hover:text-red">{title}</h3>
+    {text && <p class="mt-2 text-[14px] text-ink-2">{text}</p>}
+    <div class="mt-auto pt-4"><a href={href} class="btn btn-red btn-sm after:absolute after:inset-0" aria-label={`${cta}: ${title}`}>{cta}</a></div>
+  </div>
+</article>

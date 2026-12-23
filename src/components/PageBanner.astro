@@ -1,0 +1,16 @@
+---
+/** Dark page title band with breadcrumb. */
+interface Props { title: string; crumbs?: [label: string, href: string][]; current?: string }
+const { title, crumbs = [], current = title } = Astro.props;
+---
+<div class="on-dark border-t border-navy-2 bg-navy text-white">
+  <div class="container-x py-8 md:py-10">
+    <h1 class="text-2xl break-words md:text-[32px]">{title}</h1>
+    <nav class="mt-2.5 text-[14px] text-slate-300" aria-label="Breadcrumb">
+      <ol class="flex flex-wrap gap-x-2">
+        {[['Home', '/'] as [string, string], ...crumbs].map(([l, href]) => <li class="after:ml-2 after:content-['/']"><a href={href} class="hover:text-white hover:underline">{l}</a></li>)}
+        <li aria-current="page" class="text-white">{current}</li>
+      </ol>
+    </nav>
+  </div>
+</div>

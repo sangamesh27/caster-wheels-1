@@ -1,0 +1,77 @@
+---
+import { ChevronRight, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { siteConfig, telLink, whatsappLink } from '@/config/siteConfig';
+import { categories, categoryHref } from '@/data/categories';
+import Logo from './Logo.astro';
+
+const c = siteConfig.contact;
+const columns = [categories.slice(0, 6), categories.slice(6)];
+const socials = [
+  { name: 'Facebook', href: siteConfig.social.facebook, d: 'M14 8.5V6.8c0-.8.5-1 1-1h2V2.5h-3c-3 0-4 2-4 4v2H7.5V12H10v9.5h4V12h2.7l.5-3.5z' },
+  { name: 'Instagram', href: siteConfig.social.instagram, stroke: true, d: 'M7.5 3h9A4.5 4.5 0 0 1 21 7.5v9a4.5 4.5 0 0 1-4.5 4.5h-9A4.5 4.5 0 0 1 3 16.5v-9A4.5 4.5 0 0 1 7.5 3zM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM17.3 6.7h.01' },
+  { name: 'LinkedIn', href: siteConfig.social.linkedin, d: 'M3.5 9h4v12h-4zM5.5 3.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM10 9h3.8v1.7c.6-1 1.9-2 3.8-2 3.5 0 4.4 2.2 4.4 5.3v7h-4v-6.2c0-1.6-.3-2.9-2-2.9s-2 1.4-2 2.9V21h-4z' },
+  { name: 'YouTube', href: siteConfig.social.youtube, d: 'M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4a2.5 2.5 0 0 0-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8c1.6.4 7.8.4 7.8.4s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15.2V8.8l5.5 3.2z' },
+].filter((s) => s.href);
+const h = 'font-head text-[17px] font-bold text-white after:mt-2.5 after:block after:h-[3px] after:w-10 after:bg-red';
+---
+<footer class="on-dark bg-footer text-[14px] text-slate-300">
+  <div class="container-x grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.1fr_2fr_1.1fr]">
+    <div>
+      <Logo dark />
+      <p class="mt-5">{siteConfig.footerSummary}</p>
+      {socials.length > 0 && (
+        <>
+          <p class="mt-6 font-semibold text-white">Follow Us</p>
+          <ul class="mt-3 flex gap-2">
+            {socials.map((s) => (
+              <li>
+                <a href={s.href} target="_blank" rel="noopener" aria-label={s.name} class="grid h-10 w-10 place-items-center rounded bg-navy-2 text-white transition-colors hover:bg-red">
+                  <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" aria-hidden="true" fill={s.stroke ? 'none' : 'currentColor'} fill-rule="evenodd" stroke={s.stroke ? 'currentColor' : 'none'} stroke-width="2" stroke-linecap="round"><path d={s.d} /></svg>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+
+    <nav aria-labelledby="footer-products" class="md:order-last md:col-span-2 lg:order-none lg:col-span-1">
+      <h2 id="footer-products" class={h}>Products</h2>
+      <div class="mt-5 grid gap-x-6 sm:grid-cols-2">
+        {columns.map((col) => (
+          <ul>
+            {col.map((cat) => (
+              <li>
+                <a href={categoryHref(cat.slug)} class="flex gap-1.5 py-1.5 leading-snug hover:text-white">
+                  <ChevronRight size={16} className="mt-0.5 shrink-0 text-red" aria-hidden />{cat.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ))}
+      </div>
+    </nav>
+
+    <div>
+      <h2 class={h}>Reach Now</h2>
+      <ul class="mt-5 space-y-3.5">
+        <li class="flex gap-3"><MapPin size={18} className="mt-0.5 shrink-0 text-red" aria-hidden /><address class="not-italic">{c.addressLines.map((l) => <span class="block">{l}</span>)}</address></li>
+        <li class="flex gap-3"><Phone size={18} className="mt-0.5 shrink-0 text-red" aria-hidden /><div>{c.phones.map((p) => <a href={telLink(p)} class="num block hover:text-white">{p}</a>)}</div></li>
+        <li class="flex gap-3"><Mail size={18} className="mt-0.5 shrink-0 text-red" aria-hidden /><a href={`mailto:${c.email}`} class="break-all hover:text-white">{c.email}</a></li>
+        <li class="flex gap-3"><MessageCircle size={18} className="mt-0.5 shrink-0 text-red" aria-hidden /><a href={whatsappLink(`Hello ${siteConfig.brandName}, I have a caster inquiry.`)} target="_blank" rel="noopener" class="hover:text-white">Chat on WhatsApp</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="bg-footer-2">
+    <div class="container-x flex flex-col items-center justify-between gap-3 py-4 text-[13px] md:flex-row">
+      <p>Copyrights © 2026 {siteConfig.brandName}. All Rights Reserved.</p>
+      <ul class="flex flex-wrap justify-center divide-x divide-slate-600">
+        <li class="px-3"><a href="/" class="hover:text-white">Home</a></li>
+        <li class="px-3"><a href="/about" class="hover:text-white">About Us</a></li>
+        <li class="px-3"><a href="/contact?subject=catalogue" data-open-catalogue aria-haspopup="dialog" class="hover:text-white">Catalogue</a></li>
+        <li class="px-3"><a href="/contact" class="hover:text-white">Contact Us</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>

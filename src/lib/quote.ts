@@ -1,6 +1,6 @@
 /**
  * RFQ quote cart. One nanostores atom shared by every island on the page
- * (header badge, drawer, catalogue rows, SKU page, /quote), persisted to
+ * (header button, drawer, spec tables, SKU page, /quote), persisted to
  * localStorage and synced across browser tabs via the `storage` event.
  */
 import { atom } from 'nanostores';
