@@ -5,7 +5,7 @@ import ProductVisual from '@/components/ProductVisual.astro';
 import SkuTable from '@/components/react/SkuTable';
 import AddToQuote from '@/components/react/AddToQuote';
 import { siteConfig } from '@/config/siteConfig';
-import { categoryImages, showcaseImages } from '@/config/productImages';
+import { categoryImages, dutyImages, showcaseImages } from '@/config/productImages';
 import { categories, categoryHref, type Category } from '@/data/categories';
 import { categoryStats, formatKg, materials, skusInCategory, specialtyProducts, tempRange, toRow } from '@/data/catalog';
 
@@ -47,7 +47,7 @@ const range = `${sizes} wheel diameter, up to ${formatKg(st.maxLoadKg)} kg per c
   <section class="section bg-white">
     <div class="container-x">
       <h2 class="heading mb-8">Specifications</h2>
-      <SkuTable client:load rows={skusInCategory(c.slug).map(toRow)} />
+      <SkuTable client:load rows={skusInCategory(c.slug).map(toRow)} photos={dutyImages[c.slug]} />
     </div>
   </section>
 

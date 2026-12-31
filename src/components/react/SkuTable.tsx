@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
+import { dutyKey, type DutyPhotos } from '@/config/productImages';
 import type { SkuRow } from '@/data/catalog';
+import type { MountingType } from '@/types/catalog';
 import { matchesQuery } from '@/lib/skuSearch';
 import AddToQuote from './AddToQuote';
 
@@ -29,12 +31,13 @@ function Tabs({ label, options, value, onChange }: { label: string; options: [st
 }
 
 /** Category spec table with duty / mounting tabs, quick search and per-row "+ Quote". */
-export default function SkuTable({ rows }: { rows: SkuRow[] }) {
+export default function SkuTable({ rows, photos }: { rows: SkuRow[]; photos?: DutyPhotos }) {
   const [duty, setDuty] = useState('All');
   const [mount, setMount] = useState('All');
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<SkuRow | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const filters = useRef<HTMLDivElement>(null);
 
   const duties = useMemo(() => [...new Set(rows.map((r) => r.dutyRating as string))], [rows]);
   const mounts = useMemo(() => ['Plate', 'Pin', 'Stud'].filter((m) => rows.some((r) => r.mountingType === m)), [rows]);
@@ -42,11 +45,42 @@ export default function SkuTable({ rows }: { rows: SkuRow[] }) {
     () => rows.filter((r) => (duty === 'All' || r.dutyRating === duty) && (mount === 'All' || r.mountingType === mount) && matchesQuery(r, q)),
     [rows, duty, mount, q],
   );
+  // Every duty and mounting that has a photo, grouped by duty
+  const photoGroups = duties.flatMap((d) => {
+    const set = photos?.[dutyKey(d) ?? 'medium'];
+    const cards = dutyKey(d) && set ? mounts.flatMap((m) => (set[m as MountingType] ? [{ mount: m, src: set[m as MountingType]! }] : [])) : [];
+    return cards.length ? [{ duty: d, label: DUTY_LABEL[d] ?? d, cards }] : [];
+  });
+  const showType = (d: string, m: string) => {
+    setDuty(d); setMount(m); setQ('');
+    filters.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  };
   const reset = () => { setDuty('All'); setMount('All'); setQ(''); };
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-end gap-x-8 gap-y-4">
+      {photoGroups.length > 0 && (
+        <div className="mb-10 space-y-7">
+          {photoGroups.map((g) => (
+            <div key={g.duty} role="group" aria-label={g.label}>
+              <h3 className="mb-3 text-lg text-navy">{g.label}</h3>
+              <div className="grid grid-cols-3 gap-2 sm:gap-5">
+                {g.cards.map((c) => {
+                  const on = duty === g.duty && mount === c.mount;
+                  return (
+                    <button key={c.mount} type="button" aria-pressed={on} aria-label={`Show ${g.label} ${c.mount} Type models`} onClick={() => showType(g.duty, c.mount)}
+                      className={`overflow-hidden rounded-md border bg-white text-center ${on ? 'border-red ring-1 ring-red' : 'border-line hover:border-red'}`}>
+                      <img src={c.src} alt="" width={1600} height={827} loading="lazy" decoding="async" className="block h-auto w-full" />
+                      <span className={`block border-t px-1 py-2 font-head text-[13px] font-bold sm:py-2.5 sm:text-[15px] ${on ? 'border-red bg-red text-white' : 'border-line text-navy'}`}>{c.mount} Type</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div ref={filters} className="mb-4 flex scroll-mt-20 flex-wrap items-end gap-x-8 gap-y-4">
         {duties.length > 1 && <Tabs label="Duty Rating" value={duty} onChange={setDuty} options={[['All', 'All'], ...duties.map((d): [string, string] => [d, DUTY_LABEL[d] ?? d])]} />}
         {mounts.length > 1 && <Tabs label="Mounting Type" value={mount} onChange={setMount} options={[['All', 'All'], ...mounts.map((m): [string, string] => [m, `${m} Type`])]} />}
         <div className="w-full sm:w-64 lg:ml-auto">
