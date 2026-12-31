@@ -2,10 +2,10 @@
 import Layout from '@/layouts/Layout.astro';
 import PageBanner from '@/components/PageBanner.astro';
 import ProductVisual from '@/components/ProductVisual.astro';
-import SkuTable from '@/components/react/SkuTable';
+import SkuTable, { type WheelType } from '@/components/react/SkuTable';
 import AddToQuote from '@/components/react/AddToQuote';
 import { siteConfig } from '@/config/siteConfig';
-import { categoryImages, dutyImages, showcaseImages } from '@/config/productImages';
+import { categoryImages, dutyImages, showcaseExtraImages, showcaseImages, wheelTypeImages } from '@/config/productImages';
 import { categories, categoryHref, type Category } from '@/data/categories';
 import { categoryStats, formatKg, materials, skusInCategory, specialtyProducts, tempRange, toRow } from '@/data/catalog';
 
@@ -16,8 +16,28 @@ interface Props { c: Category }
 const { c } = Astro.props;
 const st = categoryStats(c.slug);
 const mats = c.materials.map((k) => materials[k]);
-const perMaterial = (f: (m: (typeof mats)[number]) => string) => mats.map((m) => (mats.length > 1 ? `${m.short}: ${f(m)}` : f(m)));
+const wheelName = (m: { label: string }) => m.label.replace(/ \(.*\)$/, '');
+const perMaterial = (f: (m: (typeof mats)[number]) => string) => mats.map((m) => (mats.length > 1 ? `${wheelName(m)}: ${f(m)}` : f(m)));
 const madeToOrder = specialtyProducts.filter((p) => c.madeToOrder?.includes(p.key));
+const listed = skusInCategory(c.slug);
+const upTo = (t: number) => `Up to +${t} °C`;
+
+// One card per wheel and bracket combination in the table, then made-to-order wheels that have a photo
+const wheelTypes: WheelType[] = [];
+if (c.byWheelType) {
+  const groups = Map.groupBy(listed, (s) => `${s.materialKey}/${s.bracketKey}`);
+  for (const [key, items] of groups) {
+    const m = materials[items[0].materialKey];
+    const twoBrackets = c.nameBracket || [...groups.keys()].filter((k) => k.startsWith(`${m.key}/`)).length > 1;
+    const label = twoBrackets ? `${wheelName(m)}, ${items[0].bracketKey.endsWith('-dp') ? 'Die Pressed' : 'Fabricated'}` : wheelName(m);
+    if (wheelTypeImages[key]) wheelTypes.push({ label, note: `${items.length} models`, temp: upTo(m.tempMaxC), src: wheelTypeImages[key], ids: items.map((s) => s.id) });
+  }
+  for (const p of madeToOrder) {
+    const temp = p.specs.find(([k]) => k === 'Operating temp')?.[1];
+    const src = showcaseImages[p.key];
+    if (temp && src) wheelTypes.push({ label: p.title, note: 'made to order', temp: temp.replace('up', 'Up'), src, href: `#${p.key}` });
+  }
+}
 const sizes = st.minDia === st.maxDia ? `${st.minDia} mm` : `${st.minDia} to ${st.maxDia} mm`;
 const range = `${sizes} wheel diameter, up to ${formatKg(st.maxLoadKg)} kg per caster`;
 ---
@@ -47,7 +67,7 @@ const range = `${sizes} wheel diameter, up to ${formatKg(st.maxLoadKg)} kg per c
   <section class="section bg-white">
     <div class="container-x">
       <h2 class="heading mb-8">Specifications</h2>
-      <SkuTable client:load rows={skusInCategory(c.slug).map(toRow)} photos={dutyImages[c.slug]} />
+      <SkuTable client:load rows={listed.map(toRow)} photos={dutyImages[c.slug]} wheelTypes={wheelTypes} />
     </div>
   </section>
 
@@ -57,8 +77,16 @@ const range = `${sizes} wheel diameter, up to ${formatKg(st.maxLoadKg)} kg per c
         <h2 class="heading mb-8">Made to Order</h2>
         <div class="grid gap-6">
           {madeToOrder.map((p) => (
-            <article class="card grid overflow-hidden lg:grid-cols-[4fr_5fr_4fr]">
-              <ProductVisual src={showcaseImages[p.key]} art={p.art} alt={p.title} class="self-center" />
+            <article id={p.key} class="card scroll-mt-20 grid overflow-hidden lg:grid-cols-[4fr_5fr_4fr]">
+              <div class="self-center">
+                <ProductVisual src={showcaseImages[p.key]} art={p.art} alt={p.title} />
+                {showcaseExtraImages[p.key] && (
+                  <figure class="border-t border-line">
+                    <img src={showcaseExtraImages[p.key]!.src} alt={`${p.title}, wheel only`} width="1600" height="827" loading="lazy" decoding="async" class="block h-auto w-full" />
+                    <figcaption class="pb-3 text-center text-[13px] text-ink-2">{showcaseExtraImages[p.key]!.caption}</figcaption>
+                  </figure>
+                )}
+              </div>
               <div class="border-t border-line p-5 lg:border-t-0 lg:border-l">
                 <h3 class="text-lg text-navy">{p.title}</h3>
                 <p class="mt-1 mb-4 text-ink-2">{p.summary}</p>

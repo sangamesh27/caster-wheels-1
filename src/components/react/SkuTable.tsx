@@ -30,10 +30,14 @@ function Tabs({ label, options, value, onChange }: { label: string; options: [st
   );
 }
 
+/** A wheel type card: filters to its models, or links to a made-to-order item. */
+export interface WheelType { label: string; note: string; temp: string; src: string; ids?: string[]; href?: string }
+
 /** Category spec table with duty / mounting tabs, quick search and per-row "+ Quote". */
-export default function SkuTable({ rows, photos }: { rows: SkuRow[]; photos?: DutyPhotos }) {
+export default function SkuTable({ rows, photos, wheelTypes = [] }: { rows: SkuRow[]; photos?: DutyPhotos; wheelTypes?: WheelType[] }) {
   const [duty, setDuty] = useState('All');
   const [mount, setMount] = useState('All');
+  const [wheel, setWheel] = useState('All');
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<SkuRow | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -41,9 +45,11 @@ export default function SkuTable({ rows, photos }: { rows: SkuRow[]; photos?: Du
 
   const duties = useMemo(() => [...new Set(rows.map((r) => r.dutyRating as string))], [rows]);
   const mounts = useMemo(() => ['Plate', 'Pin', 'Stud'].filter((m) => rows.some((r) => r.mountingType === m)), [rows]);
+  const stocked = wheelTypes.filter((t) => t.ids);
+  const typeOf = useMemo(() => new Map(wheelTypes.flatMap((t) => (t.ids ?? []).map((id) => [id, t] as const))), [wheelTypes]);
   const visible = useMemo(
-    () => rows.filter((r) => (duty === 'All' || r.dutyRating === duty) && (mount === 'All' || r.mountingType === mount) && matchesQuery(r, q)),
-    [rows, duty, mount, q],
+    () => rows.filter((r) => (duty === 'All' || r.dutyRating === duty) && (mount === 'All' || r.mountingType === mount) && (wheel === 'All' || typeOf.get(r.id)?.label === wheel) && matchesQuery(r, q)),
+    [rows, duty, mount, wheel, typeOf, q],
   );
   // Every duty and mounting that has a photo, grouped by duty
   const photoGroups = duties.flatMap((d) => {
@@ -51,14 +57,34 @@ export default function SkuTable({ rows, photos }: { rows: SkuRow[]; photos?: Du
     const cards = dutyKey(d) && set ? mounts.flatMap((m) => (set[m as MountingType] ? [{ mount: m, src: set[m as MountingType]! }] : [])) : [];
     return cards.length ? [{ duty: d, label: DUTY_LABEL[d] ?? d, cards }] : [];
   });
-  const showType = (d: string, m: string) => {
-    setDuty(d); setMount(m); setQ('');
+  const scrollToFilters = () =>
     filters.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  };
-  const reset = () => { setDuty('All'); setMount('All'); setQ(''); };
+  const showType = (d: string, m: string) => { setDuty(d); setMount(m); setQ(''); scrollToFilters(); };
+  const showWheel = (label: string) => { setWheel(label); setDuty('All'); setMount('All'); setQ(''); scrollToFilters(); };
+  const reset = () => { setDuty('All'); setMount('All'); setWheel('All'); setQ(''); };
 
   return (
     <div>
+      {wheelTypes.length > 0 && (
+        <div className="mb-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3" role="group" aria-label="Wheel types">
+          {wheelTypes.map((t) => {
+            const on = wheel === t.label;
+            const cls = `block overflow-hidden rounded-md border bg-white text-center ${on ? 'border-red ring-1 ring-red' : 'border-line hover:border-red'}`;
+            const body = (
+              <>
+                <img src={t.src} alt="" width={1600} height={827} loading="lazy" decoding="async" className="block h-auto w-full" />
+                <span className={`block border-t px-2 py-2.5 ${on ? 'border-red bg-red text-white' : 'border-line text-navy'}`}>
+                  <span className="block font-head text-[13px] font-bold sm:text-[15px]">{t.label}</span>
+                  <span className={`block text-[13px] ${on ? 'text-white' : 'text-ink-2'}`}>{t.temp}, {t.note}</span>
+                </span>
+              </>
+            );
+            return t.href
+              ? <a key={t.label} href={t.href} className={cls}>{body}</a>
+              : <button key={t.label} type="button" aria-pressed={on} onClick={() => showWheel(t.label)} className={cls}>{body}</button>;
+          })}
+        </div>
+      )}
       {photoGroups.length > 0 && (
         <div className="mb-10 space-y-7">
           {photoGroups.map((g) => (
@@ -81,6 +107,7 @@ export default function SkuTable({ rows, photos }: { rows: SkuRow[]; photos?: Du
         </div>
       )}
       <div ref={filters} className="mb-4 flex scroll-mt-20 flex-wrap items-end gap-x-8 gap-y-4">
+        {stocked.length > 1 && <Tabs label="Wheel Type" value={wheel} onChange={setWheel} options={[['All', 'All'], ...stocked.map((t): [string, string] => [t.label, t.label])]} />}
         {duties.length > 1 && <Tabs label="Duty Rating" value={duty} onChange={setDuty} options={[['All', 'All'], ...duties.map((d): [string, string] => [d, DUTY_LABEL[d] ?? d])]} />}
         {mounts.length > 1 && <Tabs label="Mounting Type" value={mount} onChange={setMount} options={[['All', 'All'], ...mounts.map((m): [string, string] => [m, `${m} Type`])]} />}
         <div className="w-full sm:w-64 lg:ml-auto">
@@ -101,10 +128,11 @@ export default function SkuTable({ rows, photos }: { rows: SkuRow[]; photos?: Du
         </div>
       ) : (
         <div className="overflow-x-auto rounded border border-line" tabIndex={0} role="region" aria-label="Specification table">
-          <table className="data-table min-w-[1080px]">
+          <table className={`data-table min-w-[1080px] ${stocked.length ? 'lg:[&_td]:px-2 lg:[&_th]:px-2' : ''}`}>
             <thead>
               <tr>
                 <th scope="col" className="col-first">Model No</th>
+                {stocked.length > 0 && <><th scope="col">Wheel</th><th scope="col">Max Temp</th></>}
                 <th scope="col">Dia (mm)</th>
                 <th scope="col">Width (mm)</th>
                 <th scope="col">Plate / Pin / Stud Size</th>
@@ -121,6 +149,7 @@ export default function SkuTable({ rows, photos }: { rows: SkuRow[]; photos?: Du
               {visible.map((r) => (
                 <tr key={r.id}>
                   <td className="col-first"><a href={`/products/sku/${r.id}`} className="font-semibold text-navy underline decoration-line-2 underline-offset-3 hover:text-red hover:decoration-red">{r.modelNo}</a></td>
+                  {stocked.length > 0 && <><td>{typeOf.get(r.id)?.label}</td><td className="whitespace-nowrap">{typeOf.get(r.id)?.temp.replace('Up to ', '')}</td></>}
                   <td>{r.diameterMm}</td>
                   <td>{r.widthMm}</td>
                   <td>{r.mountSize || '—'}</td>

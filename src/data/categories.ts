@@ -16,6 +16,12 @@ export interface Category {
   wheel: string;
   materials: MaterialKey[];
   art: CasterArt;
+  /** Models from these categories are listed on this page too. */
+  alsoLists?: CategorySlug[];
+  /** Show one photo card per wheel type above the table. */
+  byWheelType?: boolean;
+  /** Always name the bracket on those cards, e.g. "PVC, Die Pressed". */
+  nameBracket?: boolean;
   /** Made-to-order items listed under the SKU table. */
   madeToOrder?: ShowcaseKey[];
 }
@@ -109,10 +115,12 @@ export const categories: Category[] = [
   {
     slug: 'high-temperature-casters',
     title: 'SS Caster Wheels For High Temperature',
-    range: 'Phenolic, High-Temp Teflon and Solid SS304 Tray Dryer Wheels',
+    range: 'Phenolic, Teflon, Solid SS304, Nylon and UHMW Wheels',
     bracket: 'AISI 304 stainless steel, in fabricated and die pressed versions.',
-    wheel: 'Phenolic (PN) in the standard range. High-temperature Teflon and solid SS304 tray dryer wheels are made to order.',
-    materials: ['phenolic'],
+    wheel: 'Phenolic (PN) in the standard range. High-temperature Teflon and solid SS304 tray dryer wheels are made to order. Nylon and UHMW suit lower temperatures: check the limit for each wheel.',
+    materials: ['phenolic', 'uhmw', 'nylon'],
+    alsoLists: ['ss-die-pressed-nylon-uhmw-wheels'],
+    byWheelType: true,
     art: { mounting: 'Plate', finish: 'steel', tread: 'charcoal' },
     madeToOrder: ['teflon-high-temp', 'solid-ss304-tray-dryer'],
   },
@@ -123,6 +131,8 @@ export const categories: Category[] = [
     bracket: 'Powder coated steel: die pressed for PVC wheels, fabricated for PU wheels.',
     wheel: 'PVC for light furniture and racks. Polyurethane (PU) for heavier trolleys.',
     materials: ['pvc', 'pu'],
+    byWheelType: true,
+    nameBracket: true,
     art: { mounting: 'Plate', finish: 'black', tread: 'red' },
   },
   {
@@ -132,6 +142,7 @@ export const categories: Category[] = [
     bracket: SS_PRESSED,
     wheel: 'Solid nylon or UHMW polyethylene. Wheels are also supplied loose, without brackets.',
     materials: ['nylon', 'uhmw'],
+    byWheelType: true,
     art: { mounting: 'Plate', finish: 'steel', tread: 'ivory', pressed: true },
     madeToOrder: ['standalone-wheels'],
   },

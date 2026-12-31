@@ -6,6 +6,7 @@ import raw from './catalog.json';
 import type { Catalog, MaterialSpec, Sku } from '@/types/catalog';
 import type { CasterArt } from '@/lib/casterArt';
 import type { ShowcaseKey } from '@/config/productImages';
+import { getCategory } from '@/data/categories';
 
 export const catalog = raw as unknown as Catalog;
 export const skus: Sku[] = catalog.skus;
@@ -32,8 +33,9 @@ export const catalogStats = (() => {
   };
 })();
 
-/** SKUs in a category, in catalogue order. */
-export const skusInCategory = (slug: string) => skus.filter((s) => s.categorySlug === slug);
+/** SKUs listed on a category page: its own, then any it also lists from other categories. */
+export const skusInCategory = (slug: string) =>
+  [slug, ...(getCategory(slug)?.alsoLists ?? [])].flatMap((c) => skus.filter((s) => s.categorySlug === c));
 
 export function categoryStats(slug: string) {
   const items = skusInCategory(slug);
